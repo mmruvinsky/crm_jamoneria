@@ -1,13 +1,24 @@
-import os
 import re
+import unicodedata
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-TZ = ZoneInfo(os.getenv("APP_TZ", "America/Argentina/San_Juan"))
+from .config import settings
+
+TZ = ZoneInfo(settings.tz)
 
 
 def hoy() -> date:
+    """Fecha de hoy en la zona del restaurante (la misma que usa la PWA)."""
     return datetime.now(TZ).date()
+
+
+def normalizar_texto(texto: str | None) -> str:
+    """Minúsculas, sin acentos ni diéresis y con espacios simples: "José  PÉREZ" -> "jose perez"."""
+    if not texto:
+        return ""
+    sin_marcas = "".join(ch for ch in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(ch))
+    return " ".join(sin_marcas.casefold().split())
 
 
 def normalizar_telefono(tel: str | None) -> str | None:
