@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#231f20">
+  <title>MM Jamonería · Clientes</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="preload" href="/static/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/hoy"><img src="/static/icons/logo-blanco.svg" alt="Miguel Martín Jamonería"><span>Clientes</span></a>
+    <div id="estado-red" class="red" hidden>Sin conexión</div>
+  </header>
+  <main id="vista"></main>
+  <nav class="tabs">
+    <a href="#/hoy" data-tab="hoy">Hoy</a>
+    <a href="#/clientes" data-tab="clientes">Clientes</a>
+    <a href="#/reserva/nueva" data-tab="reserva" class="accion">+ Reserva</a>
+  </nav>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

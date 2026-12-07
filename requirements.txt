@@ -1,0 +1,6 @@
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.9
+python-multipart>=0.0.20
+tzdata>=2025.2
