@@ -1,3 +1,6 @@
 -r requirements.txt
-pytest>=8
-httpx>=0.28
+pytest==9.2.0
+# Cliente HTTP de TestClient (reemplaza a httpx, deprecado en starlette)
+httpx2==2.16.2
+ruff==0.17.6
+pip-audit==2.10.1
