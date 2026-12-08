@@ -194,7 +194,7 @@ def manifest():
     return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
 
 
-@app.get("/{_path:path}", response_class=HTMLResponse)
+@app.api_route("/{_path:path}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def spa(_path: str, request: Request):
     if _path.startswith("api/"):
         return JSONResponse({"detail": "No existe", "code": "http"}, status_code=404)

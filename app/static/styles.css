@@ -8,6 +8,7 @@
   --r: 10px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font: 17px/1.4 "Plex", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
@@ -48,7 +49,7 @@ button, .btn { font: inherit; font-weight: 600; border: 0; border-radius: 10px; 
 button.pri, .btn.pri { background: var(--brasa); color: #fff; }
 button.ok { background: var(--ok); color: #fff; }
 button.peligro { background: transparent; color: var(--alerta); border: 1px solid var(--alerta); }
-button.chico { padding: 6px 12px; min-height: 38px; font-size: 15px; }
+button.chico, .btn.chico { padding: 8px 14px; min-height: 44px; font-size: 15px; }
 input, select, textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid var(--line);
   border-radius: 10px; background: #fff; color: var(--ink); min-height: 48px; }
 textarea { min-height: 90px; resize: vertical; }
@@ -75,3 +76,63 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 3px; color: var
 .dia { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .dia h1 { flex: 1; text-align: center; font-size: 21px; margin: 0; }
 .dia button { min-width: 48px; font-size: 22px; padding: 6px 12px; }
+
+/* --- Utilidades (reemplazan estilos inline: la CSP no permite style="...") --- */
+.centro { text-align: center; }
+.m-0 { margin: 0; } .mt-0 { margin-top: 0; } .mt-6 { margin-top: 6px; } .mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; } .mt-20 { margin-top: 20px; }
+.mb-12 { margin-bottom: 12px; }
+.flex1 { flex: 1; min-width: 140px; }
+.datos { font-size: 15px; }
+.bloque { display: block; color: inherit; text-decoration: none; }
+a.card.bloque:active, a.leyenda.bloque:active { background: #faf6f0; }
+a.nombre { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.select-chico { width: auto; min-height: 44px; padding: 6px 10px; }
+.check { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 16px; font-weight: 400; margin-top: 14px; min-height: 44px; cursor: pointer; }
+.check input { width: 24px; height: 24px; min-height: 24px; flex: none; }
+
+/* --- Accesibilidad --- */
+:focus-visible { outline: 3px solid var(--brasa); outline-offset: 2px; }
+.top :focus-visible, .tabs :focus-visible { outline-color: var(--oro); }
+.saltar { position: absolute; left: 8px; top: -60px; z-index: 20; background: var(--oro); color: var(--ink); padding: 10px 14px; border-radius: 8px; }
+.saltar:focus { top: 8px; }
+.tabs a { min-height: 44px; }
+
+/* --- Cabecera: quién está --- */
+.top-der { display: flex; align-items: center; gap: 10px; }
+.quien { display: flex; align-items: center; gap: 10px; color: var(--oro); font-size: 14px; }
+button.oscuro { background: transparent; color: var(--oro); border: 1px solid #6f6766; }
+@media (max-width: 560px) { .quien span { display: none; } }
+
+/* --- Avisos --- */
+.aviso { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; padding: 10px 12px;
+  border-radius: 10px; background: #fff4e5; border: 1px solid #e8b97a; color: #5c3305; font-weight: 600; }
+.consentimiento { background: #fff4e5; border-color: #e8b97a; color: #5c3305; }
+.chip.consentimiento { background: #fff4e5; color: #5c3305; border: 1px solid #e8b97a; }
+button.link { background: transparent; color: var(--brasa); text-decoration: underline; padding: 8px; }
+
+/* --- Ingreso con PIN --- */
+.ingreso { max-width: 520px; margin: 20px auto; }
+.ingreso h1 { text-align: center; }
+.personas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.persona { min-height: 64px; font-size: 18px; background: var(--card); border: 1px solid var(--line); }
+.pin input { font-size: 28px; letter-spacing: 10px; text-align: center; }
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.teclado button { min-height: 60px; font-size: 24px; }
+
+/* --- Diálogos --- */
+.dialogo { border: 0; border-radius: 14px; padding: 0; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.dialogo::backdrop { background: rgba(35, 31, 32, .6); }
+.dlg { padding: 18px; }
+.dlg h2 { margin-top: 0; }
+.dlg-cuerpo p { margin: 0 0 10px; }
+.dlg-botones { justify-content: flex-end; margin-top: 16px; }
+button.peligro-lleno { background: var(--alerta); color: #fff; }
+
+/* --- Tabla de auditoría --- */
+.tabla-scroll { overflow-x: auto; padding: 0; }
+.tabla { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tabla th, .tabla td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tabla th { color: var(--mute); font-weight: 600; }
