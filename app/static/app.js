@@ -66,10 +66,11 @@ function toast(msg) {
 const nuevaClave = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
 // Diálogo propio y accesible (reemplaza a los diálogos nativos del navegador). Devuelve el valor del botón o null.
-function dialogo({ titulo, cuerpo = "", botones, alAbrir }) {
+// `leer(d)` se llama al cerrar, antes de resolver: ahí se leen los campos del diálogo.
+function dialogo({ titulo, cuerpo = "", botones, alAbrir, leer }) {
   const d = $("#dialogo");
   d.innerHTML = `
-    <form method="dialog" class="dlg">
+    <form method="dialog" class="dlg" novalidate>
       <h2 id="dlg-titulo">${esc(titulo)}</h2>
       <div class="dlg-cuerpo">${cuerpo}</div>
       <div class="fila dlg-botones">${cada(botones, (b) =>
@@ -78,7 +79,10 @@ function dialogo({ titulo, cuerpo = "", botones, alAbrir }) {
   d.setAttribute("aria-labelledby", "dlg-titulo");
   d.returnValue = "";
   return new Promise((resolver) => {
-    d.addEventListener("close", () => resolver(d.returnValue || null), { once: true });
+    d.addEventListener("close", () => {
+      if (leer) leer(d);
+      resolver(d.returnValue || null);
+    }, { once: true });
     d.showModal();
     if (alAbrir) alAbrir(d);
   });
@@ -99,11 +103,8 @@ async function pedirTexto(titulo, etiqueta, valor = "") {
     titulo,
     cuerpo: `<label for="dlg-texto">${esc(etiqueta)}</label><textarea id="dlg-texto" maxlength="1000">${esc(valor)}</textarea>`,
     botones: [{ valor: "no", texto: "Cancelar" }, { valor: "ok", texto: "Guardar", clase: "pri" }],
-    alAbrir: (d) => {
-      const ta = $("#dlg-texto", d);
-      ta.focus();
-      d.addEventListener("close", () => (texto = ta.value.trim()), { once: true });
-    },
+    alAbrir: (d) => $("#dlg-texto", d).focus(),
+    leer: (d) => (texto = $("#dlg-texto", d).value.trim()),
   });
   return v === "ok" ? texto : null;
 }
@@ -199,9 +200,10 @@ function aDecimal(v) {
   return v.replace(/\./g, "");
 }
 
-function formDatos(form) {
+function formDatos(contenedor) {
   const o = {};
-  for (const el of form.elements) {
+  const campos = contenedor.elements || $$("input, select, textarea", contenedor);
+  for (const el of campos) {
     if (!el.name) continue;
     const v = el.value.trim();
     if (el.type === "checkbox") o[el.name] = el.checked;
@@ -858,12 +860,12 @@ async function editarUsuario(u, roles) {
   let datos = null;
   const v = await dialogo({
     titulo: `Editar a ${u.nombre}`,
-    cuerpo: `<form id="dlg-f">${campo("nombre", "Nombre", { valor: u.nombre, extra: 'required maxlength="80"' })}
+    cuerpo: `<div id="dlg-f">${campo("nombre", "Nombre", { valor: u.nombre, extra: 'required maxlength="80"' })}
       ${selector("rol", "Rol", roles, u.rol)}
       ${campo("pin", "PIN nuevo (dejalo vacío para no cambiarlo)", { tipo: "password", extra: 'inputmode="numeric" pattern="[0-9]{4,6}" autocomplete="new-password"' })}
-      <label class="check"><input type="checkbox" name="activo" ${si(u.activo, "checked")}> Activo</label></form>`,
+      <label class="check"><input type="checkbox" name="activo" ${si(u.activo, "checked")}> Activo</label></div>`,
     botones: [{ valor: "no", texto: "Cancelar" }, { valor: "ok", texto: "Guardar", clase: "pri" }],
-    alAbrir: (d) => d.addEventListener("close", () => (datos = formDatos($("#dlg-f", d))), { once: true }),
+    leer: (d) => (datos = formDatos($("#dlg-f", d))),
   });
   if (v !== "ok") return;
   try { await api(`/admin/usuarios/${u.id}`, { method: "PUT", body: datos }); toast("Guardado"); vistaAdmin(); }
@@ -874,10 +876,10 @@ async function editarDispositivo(dsp) {
   let datos = null;
   const v = await dialogo({
     titulo: `Editar "${dsp.nombre}"`,
-    cuerpo: `<form id="dlg-f">${campo("nombre", "Nombre", { valor: dsp.nombre, extra: 'required maxlength="60"' })}
-      ${selector("tipo", "Tipo", [["compartido", "Compartido (estación): cierra a los pocos minutos"], ["personal", "Personal (celular): sesión más larga"]], dsp.tipo)}</form>`,
+    cuerpo: `<div id="dlg-f">${campo("nombre", "Nombre", { valor: dsp.nombre, extra: 'required maxlength="60"' })}
+      ${selector("tipo", "Tipo", [["compartido", "Compartido (estación): cierra a los pocos minutos"], ["personal", "Personal (celular): sesión más larga"]], dsp.tipo)}</div>`,
     botones: [{ valor: "no", texto: "Cancelar" }, { valor: "ok", texto: "Guardar", clase: "pri" }],
-    alAbrir: (d) => d.addEventListener("close", () => (datos = formDatos($("#dlg-f", d))), { once: true }),
+    leer: (d) => (datos = formDatos($("#dlg-f", d))),
   });
   if (v !== "ok") return;
   try { await api(`/admin/dispositivos/${dsp.id}`, { method: "PUT", body: datos }); toast("Guardado"); vistaAdmin(); }
