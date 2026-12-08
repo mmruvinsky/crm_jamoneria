@@ -15,7 +15,7 @@ falla() { echo "ERROR: $*" >&2; exit 1; }
 [ $# -eq 2 ] || falla "uso: ./restore.sh ARCHIVO.dump.age CLAVE_PRIVADA_AGE"
 ARCHIVO=$1
 CLAVE=$2
-COMPOSE=${COMPOSE:-docker compose}
+read -r -a COMPOSE <<< "${COMPOSE:-docker compose}"
 
 command -v age >/dev/null || falla "falta age (apt install age)"
 [ -s "$ARCHIVO" ] || falla "no existe o está vacío: $ARCHIVO"
@@ -31,8 +31,8 @@ if [ "${CONFIRMAR:-}" != "si" ]; then
   [ "$respuesta" = "RESTAURAR" ] || falla "cancelado"
 fi
 
-$COMPOSE stop app
-trap '$COMPOSE start app' EXIT
+"${COMPOSE[@]}" stop app
+trap '"${COMPOSE[@]}" start app' EXIT
 age -d -i "$CLAVE" "$ARCHIVO" |
-  $COMPOSE exec -T db pg_restore -U crm -d crm --clean --if-exists --no-owner --single-transaction --exit-on-error
+  "${COMPOSE[@]}" exec -T db pg_restore -U crm -d crm --clean --if-exists --no-owner --single-transaction --exit-on-error
 echo "Restauración completa. Arrancando la app (aplica migraciones pendientes si las hay)."

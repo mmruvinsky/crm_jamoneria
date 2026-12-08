@@ -19,7 +19,7 @@ RECIPIENT=${BACKUP_AGE_RECIPIENT:-$(valor BACKUP_AGE_RECIPIENT)}
 DESTINO=${BACKUP_RCLONE_DEST:-$(valor BACKUP_RCLONE_DEST)}
 DIAS=${BACKUP_DIAS:-$(valor BACKUP_DIAS)}
 DIAS=${DIAS:-30}
-COMPOSE=${COMPOSE:-docker compose}
+read -r -a COMPOSE <<< "${COMPOSE:-docker compose}"
 
 command -v age >/dev/null || falla "falta age (apt install age)"
 [ -n "$RECIPIENT" ] || falla "falta BACKUP_AGE_RECIPIENT en .env (clave pública age1...)"
@@ -31,7 +31,7 @@ mkdir -p backups
 ARCHIVO="backups/crm-$(date +%Y-%m-%d-%H%M).dump.age"
 
 # formato custom de pg_dump: comprimido y restaurable con pg_restore
-$COMPOSE exec -T db pg_dump -U crm -d crm --format=custom --no-owner | age -r "$RECIPIENT" > "$ARCHIVO.tmp"
+"${COMPOSE[@]}" exec -T db pg_dump -U crm -d crm --format=custom --no-owner | age -r "$RECIPIENT" > "$ARCHIVO.tmp"
 [ -s "$ARCHIVO.tmp" ] || falla "el backup quedó vacío"
 mv "$ARCHIVO.tmp" "$ARCHIVO"
 echo "$(date '+%F %T') backup local: $ARCHIVO ($(wc -c < "$ARCHIVO") bytes)"
