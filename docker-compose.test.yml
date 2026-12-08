@@ -1,0 +1,17 @@
+# Base PostgreSQL efímera para correr los tests:
+#   docker compose -f docker-compose.test.yml up -d
+#   TEST_DATABASE_URL=postgresql+psycopg://crm:crm@127.0.0.1:55432/crm_test pytest
+#   docker compose -f docker-compose.test.yml down
+services:
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: crm_test
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: crm
+    ports: ["127.0.0.1:55432:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm -d crm_test"]
+      interval: 2s
+      retries: 20
