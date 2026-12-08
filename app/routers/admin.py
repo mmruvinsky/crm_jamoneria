@@ -22,8 +22,17 @@ def _validar_pin(pin: str) -> None:
 
 def _duenos_activos(db: Session) -> int:
     return db.scalar(
-        select(func.count()).where(models.Usuario.rol == "dueno", models.Usuario.activo.is_(True))
+        select(func.count()).where(
+            models.Usuario.rol == "dueno", models.Usuario.activo.is_(True), models.Usuario.eliminado.is_(None)
+        )
     )
+
+
+def _usuario_o_404(db: Session, uid: int) -> models.Usuario:
+    u = db.get(models.Usuario, uid)
+    if not u or u.eliminado:
+        raise no_encontrado("Usuario")
+    return u
 
 
 def _commit_nombre(db: Session) -> None:
@@ -37,7 +46,9 @@ def _commit_nombre(db: Session) -> None:
 @router.get("/usuarios", response_model=list[schemas.UsuarioOut])
 def listar_usuarios(db: Session = Depends(get_db), _: Actor = Depends(solo_dueno)):
     return db.scalars(
-        select(models.Usuario).order_by(models.Usuario.activo.desc(), models.Usuario.nombre)
+        select(models.Usuario)
+        .where(models.Usuario.eliminado.is_(None))
+        .order_by(models.Usuario.activo.desc(), models.Usuario.nombre)
     ).all()
 
 
@@ -62,9 +73,7 @@ def crear_usuario(
 def editar_usuario(
     uid: int, data: schemas.UsuarioEditar, db: Session = Depends(get_db), actor: Actor = Depends(solo_dueno)
 ):
-    u = db.get(models.Usuario, uid)
-    if not u:
-        raise no_encontrado("Usuario")
+    u = _usuario_o_404(db, uid)
     deja_de_ser_dueno = u.rol == "dueno" and u.activo and (data.rol != "dueno" or not data.activo)
     if deja_de_ser_dueno and _duenos_activos(db) <= 1:
         raise ApiError(409, "Tiene que quedar al menos un dueño activo", "ultimo_dueno")
@@ -83,6 +92,25 @@ def editar_usuario(
     actor.auditar(db, "editar", "usuario", uid, detalle=", ".join(cambios) or None)
     _commit_nombre(db)
     return u
+
+
+@router.delete("/usuarios/{uid}", status_code=204)
+def eliminar_usuario(uid: int, db: Session = Depends(get_db), actor: Actor = Depends(solo_dueno)):
+    """Saca a la persona del equipo: no puede entrar ni aparece en listados, y su PIN se borra.
+
+    La fila queda para que su nombre siga en las notas, visitas, leyendas y auditoría.
+    """
+    u = _usuario_o_404(db, uid)
+    if u.id == actor.id:
+        raise ApiError(409, "No podés eliminarte a vos mismo", "eliminarse")
+    if u.rol == "dueno" and u.activo and _duenos_activos(db) <= 1:
+        raise ApiError(409, "Tiene que quedar al menos un dueño activo", "ultimo_dueno")
+    u.eliminado = ahora()
+    u.activo = False
+    u.pin_hash = "!eliminado"  # no es un hash válido: ningún PIN coincide
+    db.execute(delete(models.Sesion).where(models.Sesion.usuario_id == uid))
+    actor.auditar(db, "borrar", "usuario", uid)
+    db.commit()
 
 
 @router.get("/dispositivos", response_model=list[schemas.DispositivoOut])

@@ -864,11 +864,25 @@ async function editarUsuario(u, roles) {
       ${selector("rol", "Rol", roles, u.rol)}
       ${campo("pin", "PIN nuevo (dejalo vacío para no cambiarlo)", { tipo: "password", extra: 'inputmode="numeric" pattern="[0-9]{4,6}" autocomplete="new-password"' })}
       <label class="check"><input type="checkbox" name="activo" ${si(u.activo, "checked")}> Activo</label></div>`,
-    botones: [{ valor: "no", texto: "Cancelar" }, { valor: "ok", texto: "Guardar", clase: "pri" }],
+    botones: [
+      ...(u.id === sesion.usuario.id ? [] : [{ valor: "eliminar", texto: "Eliminar del equipo", clase: "peligro" }]),
+      { valor: "no", texto: "Cancelar" },
+      { valor: "ok", texto: "Guardar", clase: "pri" },
+    ],
     leer: (d) => (datos = formDatos($("#dlg-f", d))),
   });
+  if (v === "eliminar") return eliminarUsuario(u);
   if (v !== "ok") return;
   try { await api(`/admin/usuarios/${u.id}`, { method: "PUT", body: datos }); toast("Guardado"); vistaAdmin(); }
+  catch (e) { toast(mensajeError(e)); }
+}
+
+async function eliminarUsuario(u) {
+  const ok = await confirmar("Eliminar del equipo",
+    `${u.nombre} no va a poder entrar más y desaparece de la lista. Lo que cargó (notas, visitas, leyendas) sigue figurando a su nombre.`,
+    { si: "Eliminar", peligro: true });
+  if (!ok) return;
+  try { await api(`/admin/usuarios/${u.id}`, { method: "DELETE" }); toast(`${u.nombre} ya no está en el equipo`); vistaAdmin(); }
   catch (e) { toast(mensajeError(e)); }
 }
 

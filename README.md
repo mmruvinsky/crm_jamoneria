@@ -64,6 +64,14 @@ Si se corta la red al guardar, lo escrito queda en el formulario con un botón "
 6. En cada estación abrí la URL en Chrome, poné un nombre para el dispositivo ("Salón") y la clave del restaurante (`ACCESS_KEY`). Después elegí "Instalar app" o "Agregar a pantalla de inicio".
 7. Entrá como dueño y cargá al equipo en **Equipo → Agregar persona**, con nombre, rol y PIN inicial.
 
+### Personas del equipo
+
+En **Equipo**, el dueño agrega personas, cambia su rol o su PIN, y puede desactivarlas por un tiempo o eliminarlas.
+
+Al **eliminar** a alguien, no puede entrar más, su PIN se borra y desaparece de la lista. Lo que cargó (notas, visitas, leyendas) y la auditoría siguen mostrando su nombre, para saber siempre quién hizo cada cosa. Su nombre se puede volver a usar para otra persona.
+
+Nadie puede eliminarse a sí mismo, y tiene que quedar al menos un dueño.
+
 **Actualizar:** `git pull && docker compose up -d --build`. Las migraciones nuevas se aplican solas al arrancar.
 
 ### Dispositivos y sesiones

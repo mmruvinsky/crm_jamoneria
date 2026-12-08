@@ -130,6 +130,7 @@ button.link { background: transparent; color: var(--brasa); text-decoration: und
 .dlg h2 { margin-top: 0; }
 .dlg-cuerpo p { margin: 0 0 10px; }
 .dlg-botones { justify-content: flex-end; margin-top: 16px; }
+.dlg-botones .peligro { margin-right: auto; }
 button.peligro-lleno { background: var(--alerta); color: #fff; }
 
 /* --- Tabla de auditoría --- */

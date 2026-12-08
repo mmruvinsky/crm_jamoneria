@@ -13,7 +13,7 @@ El CRM guarda datos personales de clientes, incluidas alergias, que son **datos 
 | Notas del equipo, visitas (fecha, mesa, total, satisfacción) y leyendas | Historial del cliente |
 | Consentimiento de datos (con fecha y quién lo registró) y consentimiento para WhatsApp | Registro de la base legal. Son independientes |
 
-Del equipo se guarda nombre, rol y el PIN (solo su hash: argon2 con un secreto del servidor).
+Del equipo se guarda nombre, rol y el PIN (solo su hash: argon2 con un secreto del servidor). Si el dueño elimina a una persona, se borra su PIN y no puede entrar más, pero su nombre queda en lo que cargó y en la auditoría.
 
 ## Quién ve qué
 

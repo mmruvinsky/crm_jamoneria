@@ -91,7 +91,7 @@ def sesion_de(request: Request, db: Session, d: models.Dispositivo) -> models.Se
     if not s or s.dispositivo_id != d.id:
         return None
     t = ahora()
-    if t > s.expira or t - s.ultima_actividad > inactividad(d) or not s.usuario.activo:
+    if t > s.expira or t - s.ultima_actividad > inactividad(d) or not s.usuario.activo or s.usuario.eliminado:
         db.delete(s)
         db.commit()
         return None

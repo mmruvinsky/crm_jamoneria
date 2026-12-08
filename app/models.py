@@ -42,15 +42,29 @@ def _fk_usuario() -> Mapped[int | None]:
 
 
 class Usuario(Base):
+    """Persona del equipo. Al eliminarla no se borra la fila: su nombre sigue en notas,
+    visitas, leyendas y auditoría, pero no aparece en ningún listado ni puede entrar."""
+
     __tablename__ = "usuarios"
-    __table_args__ = (CheckConstraint(_en("rol", ROLES), name="rol"),)
+    __table_args__ = (
+        CheckConstraint(_en("rol", ROLES), name="rol"),
+        # el nombre es único entre las personas no eliminadas (se puede reutilizar)
+        Index(
+            "uq_usuarios_nombre_vigente",
+            "nombre",
+            unique=True,
+            postgresql_where=text("eliminado IS NULL"),
+            sqlite_where=text("eliminado IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nombre: Mapped[str] = mapped_column(String(80), unique=True)
+    nombre: Mapped[str] = mapped_column(String(80))
     rol: Mapped[str] = mapped_column(String(10))
     pin_hash: Mapped[str] = mapped_column(String(200))
     activo: Mapped[bool] = mapped_column(Boolean, default=True)
     creado: Mapped[datetime] = mapped_column(UTCDateTime, default=ahora)
+    eliminado: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class Dispositivo(Base):

@@ -125,7 +125,9 @@ def estado(request: Request, db: Session = Depends(get_db), d: models.Dispositiv
 @router.get("/api/sesion/usuarios", response_model=list[schemas.UsuarioPublico])
 def usuarios_para_ingresar(db: Session = Depends(get_db), _: models.Dispositivo = Depends(get_dispositivo)):
     return db.scalars(
-        select(models.Usuario).where(models.Usuario.activo.is_(True)).order_by(models.Usuario.nombre)
+        select(models.Usuario)
+        .where(models.Usuario.activo.is_(True), models.Usuario.eliminado.is_(None))
+        .order_by(models.Usuario.nombre)
     ).all()
 
 
@@ -140,7 +142,7 @@ def ingresar(
     verificar_bloqueo(db, clave_usuario)
     verificar_bloqueo(db, clave_disp)
     u = db.get(models.Usuario, data.usuario_id)
-    valido = u is not None and u.activo
+    valido = u is not None and u.activo and u.eliminado is None
     # se verifica siempre un hash, así la respuesta tarda lo mismo exista o no el usuario
     pin_ok = verificar_pin(data.pin, u.pin_hash if valido else PIN_HASH_FALSO)
     if not (valido and pin_ok):

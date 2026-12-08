@@ -314,3 +314,52 @@ def test_auditoria_registra_acciones(dueno, gerente, mozo):
     texto = str(aud)
     assert "Ana Auditada" not in texto and "2645557777" not in texto
     assert any(a["accion"] == "login" for a in aud)
+
+
+# --- Eliminar personas del equipo -------------------------------------------------------------
+
+
+def test_dueno_elimina_una_persona_y_su_nombre_queda_en_el_historial(dueno, mozo, usuarios):
+    m = usuarios["mozo"]
+    cid = mozo.post("/api/clientes", json={"nombre": "Ana"}).json()["id"]
+    mozo.post(f"/api/clientes/{cid}/notas", json={"texto": "Le gustó el Malbec"})
+
+    assert dueno.delete(f"/api/admin/usuarios/{m.id}").status_code == 204
+
+    # ya no figura en Equipo ni en la pantalla de ingreso, y su sesión se cerró
+    assert m.id not in [u["id"] for u in dueno.get("/api/admin/usuarios").json()]
+    assert "Mozo Test" not in [u["nombre"] for u in dueno.get("/api/sesion/usuarios").json()]
+    assert mozo.get("/api/clientes").json()["code"] == "sin_sesion"
+    c = habilitar(nuevo_cliente())
+    assert ingresar(c, m.id, PINES["mozo"]).status_code == 401
+
+    # lo que cargó sigue a su nombre, y la auditoría también
+    assert dueno.get(f"/api/clientes/{cid}").json()["notas"][0]["autor_nombre"] == "Mozo Test"
+    aud = dueno.get("/api/admin/auditoria").json()
+    assert any(
+        a["accion"] == "crear" and a["entidad"] == "cliente" and a["usuario_nombre"] == "Mozo Test"
+        for a in aud
+    )
+    assert any(a["accion"] == "borrar" and a["entidad"] == "usuario" and a["entidad_id"] == m.id for a in aud)
+
+    # el PIN se borró y ya no se puede editar
+    with SessionLocal() as db:
+        assert not db.get(models.Usuario, m.id).pin_hash.startswith("$argon2")
+    assert dueno.put(f"/api/admin/usuarios/{m.id}", json={"nombre": "X", "rol": "mozo"}).status_code == 404
+    assert dueno.delete(f"/api/admin/usuarios/{m.id}").status_code == 404
+
+    # el nombre se puede volver a usar
+    r = dueno.post("/api/admin/usuarios", json={"nombre": "Mozo Test", "rol": "mozo", "pin": "4826"})
+    assert r.status_code == 201
+
+
+def test_no_se_puede_eliminar_a_uno_mismo_ni_al_ultimo_dueno(dueno, usuarios):
+    yo = usuarios["dueno"]
+    r = dueno.delete(f"/api/admin/usuarios/{yo.id}")
+    assert r.status_code == 409 and r.json()["code"] == "eliminarse"
+    otro = dueno.post("/api/admin/usuarios", json={"nombre": "Socia", "rol": "dueno", "pin": "4826"}).json()
+    assert dueno.delete(f"/api/admin/usuarios/{otro['id']}").status_code == 204
+
+
+def test_solo_el_dueno_elimina_personas(gerente, usuarios):
+    assert gerente.delete(f"/api/admin/usuarios/{usuarios['mozo'].id}").status_code == 403
