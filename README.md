@@ -2,55 +2,162 @@
 
 App web (PWA) para que el equipo conozca a cada cliente: fichas, reservas del día, notas de lo que se escucha en la mesa, leyendas y briefing del servicio.
 
-Versión 1, pensada para usar desde las estaciones de comandeo (Salón y Afuera). Es una sola app, sin login ni roles. Opcionalmente se puede activar una clave compartida que se pone una vez por estación.
+Se usa desde las estaciones de comandeo (Salón y Afuera) y desde celulares. Cada dispositivo se habilita una vez con la clave del restaurante, y cada persona entra con su PIN.
 
-## Qué hace hoy
+Qué datos se guardan y quién ve qué: [SECURITY.md](SECURITY.md).
 
-- **Hoy (briefing):** reservas del día con hora, mesa y ficha resumida. Muestra alertas de alergia, VIP, cumpleaños o aniversario en los próximos 7 días, primera visita y cliente que vuelve después de 30 días. Lista las leyendas a preparar y los cumpleaños de la semana. Tiene los botones "Llegó" y "No vino".
-- **Clientes:** búsqueda por nombre, teléfono o empresa. El teléfono se normaliza, así que "0264 15 400 1122" y "+54 9 264 400-1122" se reconocen como el mismo número. La ficha completa sigue el modelo del proyecto.
-- **Nota rápida:** "Lo que escuchamos en la mesa", en texto libre y en segundos. La estación recuerda el nombre de quien carga.
-- **Reservas:** reemplazan al cuaderno. Al escribir nombre o teléfono, la app sugiere la ficha existente. Si es alguien nuevo, crea la ficha sola.
+## Qué hace
+
+- **Hoy (briefing):** reservas del día con hora, mesa y ficha resumida. Muestra alertas de alergia, VIP, cumpleaños o aniversario en los próximos 7 días, primera visita, cliente que vuelve después de 30 días y falta de consentimiento de datos. Lista las leyendas a preparar y los cumpleaños de la semana. Tiene los botones "Llegó" y "No vino".
+- **Clientes:** búsqueda por nombre, teléfono o empresa, sin importar acentos ni mayúsculas ("perez" encuentra a "José Pérez"). El teléfono se normaliza, así que "0264 15 400 1122" y "+54 9 264 400-1122" son el mismo número y no puede haber dos fichas con el mismo teléfono.
+- **Nota rápida:** "Lo que escuchamos en la mesa", en texto libre. Queda a nombre de quien está logueado.
+- **Reservas:** al escribir nombre o teléfono, la app sugiere la ficha existente. Con teléfono nuevo, crea la ficha sola. Sin teléfono, pregunta: usar una ficha parecida, crear una nueva o guardar sin ficha.
 - **Llegó:** registra la visita en el historial del cliente.
 - **Leyendas:** disparador, gesto, responsable, fecha, costo y estado (idea, preparada o hecha), más la reacción del cliente.
-- **Borrar ficha:** cumple con el derecho de supresión de la Ley 25.326.
+- **Fusionar fichas:** junta dos fichas duplicadas. Notas, visitas, leyendas y reservas pasan a la que queda y las alergias se suman.
+- **Borrar ficha y exportar datos:** derecho de supresión y de acceso de la Ley 25.326.
+- **Equipo (solo dueño):** personas y PIN, dispositivos habilitados y registro de auditoría.
+
+Si se corta la red al guardar, lo escrito queda en el formulario con un botón "Reintentar", y el reintento no duplica nada.
+
+## Roles
+
+| Puede…                                                | Mozo | Gerente | Dueño |
+|-------------------------------------------------------|:----:|:-------:|:-----:|
+| Ver fichas, briefing y reservas                       |  ✓   |    ✓    |   ✓   |
+| Crear fichas, cargar notas, visitas y reservas, "Llegó" | ✓  |    ✓    |   ✓   |
+| Borrar sus propias notas                              |  ✓   |    ✓    |   ✓   |
+| Editar fichas y reservas, "No vino", borrar cualquier nota |  |   ✓    |   ✓   |
+| Crear y editar leyendas                               |      |    ✓    |   ✓   |
+| Fusionar y borrar fichas                              |      |    ✓    |   ✓   |
+| Exportar una ficha                                    |      |         |   ✓   |
+| Administrar personas y dispositivos, ver la auditoría |      |         |   ✓   |
 
 ## Despliegue en un VPS (Ubuntu, 1 GB de RAM alcanza)
 
-1. Apuntá un subdominio (ej. `crm.tudominio.com.ar`) a la IP del VPS con un registro A.
-2. En el VPS:
+1. Apuntá un subdominio (por ejemplo `crm.tudominio.com.ar`) a la IP del VPS con un registro A.
+2. Instalá Docker y bajá el proyecto:
    ```bash
    curl -fsSL https://get.docker.com | sh
    git clone https://github.com/mmruvinsky/crm_jamoneria.git /opt/crm_jamoneria
    cd /opt/crm_jamoneria
-   cp .env.example .env && nano .env   # DOMINIO, DB_PASSWORD y, si querés, ACCESS_KEY
+   cp .env.example .env && chmod 600 .env
+   ```
+3. Completá `.env`. Todas las variables están explicadas en [.env.example](.env.example). Las obligatorias son:
+   ```bash
+   DOMINIO=crm.tudominio.com.ar
+   DB_PASSWORD=$(openssl rand -hex 24)      # pegá el resultado
+   ACCESS_KEY=una-clave-larga-para-el-equipo
+   SECRET_KEY=$(openssl rand -hex 32)       # pegá el resultado
+   ```
+   Si falta alguna, la app no arranca. Es a propósito: no hay claves por defecto.
+4. Levantá todo:
+   ```bash
    docker compose up -d --build
    ```
-   Caddy saca el certificado HTTPS solo, en un minuto aproximadamente.
-3. Backup diario, con `crontab -e`:
+   El contenedor aplica las migraciones de la base antes de arrancar. Caddy saca el certificado HTTPS solo, en un minuto aproximadamente.
+5. Creá el primer dueño. No hay usuarios por defecto:
+   ```bash
+   docker compose exec app python -m app.cli crear-dueno --nombre "Miguel"
    ```
-   30 4 * * * cd /opt/crm_jamoneria && ./backup.sh
-   ```
-   Guarda 30 días en `backups/`. Conviene copiarlos fuera del VPS, por ejemplo a Drive.
-4. En cada estación, abrí la URL en Chrome y elegí "Instalar app" o "Agregar a pantalla de inicio".
+   Pide el PIN dos veces: de 4 a 6 números, sin repetidos (1111) ni secuencias (1234).
+6. En cada estación abrí la URL en Chrome, poné un nombre para el dispositivo ("Salón") y la clave del restaurante (`ACCESS_KEY`). Después elegí "Instalar app" o "Agregar a pantalla de inicio".
+7. Entrá como dueño y cargá al equipo en **Equipo → Agregar persona**, con nombre, rol y PIN inicial.
 
-Actualizar: `git pull && docker compose up -d --build`.
+**Actualizar:** `git pull && docker compose up -d --build`. Las migraciones nuevas se aplican solas al arrancar.
+
+### Dispositivos y sesiones
+
+- La clave del restaurante se pone una sola vez por dispositivo. En la base se guarda solo el hash del token del dispositivo.
+- Cada dispositivo nuevo es **compartido**: la sesión se cierra a los 10 minutos sin uso. El dueño puede marcar un celular como **personal** desde **Equipo**: en ese caso se cierra a las 8 horas. Los dos tiempos se configuran en `.env`.
+- Cuando alguien entra en una estación, se cierra la sesión de la persona anterior.
+- Después de 5 intentos fallidos de clave o de PIN, hay un bloqueo de 15 minutos. Los dos valores se configuran.
+- Si se pierde un celular o una estación, el dueño la **revoca** en **Equipo** y deja de funcionar al instante.
+- Cambiar `ACCESS_KEY` no deshabilita los dispositivos que ya estaban habilitados. Para eso hay que revocarlos.
+- No cambies `SECRET_KEY`: si cambia, todos los PIN dejan de funcionar y hay que volver a cargarlos.
+
+## Backups y restauración
+
+Los backups salen cifrados con [age](https://age-encryption.org) y se copian fuera del VPS con [rclone](https://rclone.org). En el VPS nunca queda un dump sin cifrar.
+
+**Preparación (una sola vez):**
+
+1. En **tu** computadora, no en el VPS, generá el par de claves y guardá la privada en un lugar seguro (por ejemplo un gestor de contraseñas). Sin ella, los backups no se pueden abrir.
+   ```bash
+   age-keygen -o crm-backup.key     # muestra la clave pública: age1...
+   ```
+2. En el VPS:
+   ```bash
+   apt install age
+   curl https://rclone.org/install.sh | bash
+   rclone config                    # por ejemplo, un remoto "drive" de Google Drive
+   ```
+3. En `.env`: `BACKUP_AGE_RECIPIENT=age1...` (la clave pública) y `BACKUP_RCLONE_DEST=drive:backups/crm`.
+4. Programá el backup diario con `crontab -e`:
+   ```
+   30 4 * * * cd /opt/crm_jamoneria && ./backup.sh >> backups/backup.log 2>&1
+   ```
+   Se guardan 30 días (`BACKUP_DIAS`) en el VPS y en el destino remoto. Si no hay destino remoto configurado, el script falla en lugar de dejar el backup solo en el VPS.
+
+**Restaurar:**
+
+```bash
+rclone copy drive:backups/crm/crm-2026-12-07-0430.dump.age backups/   # si no está en el VPS
+./restore.sh backups/crm-2026-12-07-0430.dump.age /ruta/a/crm-backup.key
+```
+
+El script verifica que la clave abra el backup, pide escribir `RESTAURAR`, frena la app, reemplaza la base en una sola transacción y vuelve a arrancar. Después de restaurar, borrá la clave privada del VPS.
+
+Conviene probar una restauración cada tanto en otra máquina, con un `docker compose up` limpio.
+
+## Migraciones de la base (Alembic)
+
+El esquema lo define [app/models.py](app/models.py) y lo crean las migraciones de [alembic/versions/](alembic/versions/). La app nunca crea tablas sola.
+
+- **Aplicar:** el contenedor corre `alembic upgrade head` cada vez que arranca. En local: `alembic upgrade head`.
+- **Crear una migración** después de cambiar los modelos:
+  ```bash
+  alembic revision --autogenerate -m "agrega tal campo"
+  ```
+  Revisá el archivo generado antes de commitearlo: Alembic no detecta todo, por ejemplo cambios de nombre de columnas o extensiones de PostgreSQL. El test `test_migraciones_coinciden_con_los_modelos` falla si los modelos y las migraciones no coinciden.
+- **Volver atrás:** `alembic downgrade -1`.
 
 ## Desarrollo local
 
 ```bash
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload     # usa SQLite (crm.db) si no hay DATABASE_URL
-pytest -q
+
+export APP_ENV=development ACCESS_KEY=clave-local-larga SECRET_KEY=$(openssl rand -hex 32)
+alembic upgrade head                                  # SQLite en crm.db si no hay DATABASE_URL
+python -m app.cli crear-dueno --nombre "Prueba"
+uvicorn app.main:app --reload
 ```
+
+Las cookies son `Secure`. Chrome y Firefox las aceptan en `http://localhost`, pero no en una IP de la red local.
+
+Para levantar el stack completo en local, poné en `.env` `APP_ENV=development` y `DOMINIO=http://localhost`, y corré `docker compose up -d --build`.
+
+**Tests y lint:**
+
+```bash
+pytest                                                # contra SQLite
+docker compose -f docker-compose.test.yml up -d       # PostgreSQL efímero
+TEST_DATABASE_URL=postgresql+psycopg://crm:crm@127.0.0.1:55432/crm_test pytest
+docker compose -f docker-compose.test.yml down
+ruff check . && ruff format --check .
+pip-audit -r requirements.txt -r requirements-dev.txt
+```
+
+GitHub Actions corre todo esto en cada PR: lint, tests contra SQLite y contra PostgreSQL, `pip-audit` y el build de la imagen.
 
 ## Stack
 
-FastAPI, SQLAlchemy 2, PostgreSQL 17, Caddy y una PWA en JavaScript sin dependencias ni build. La identidad visual (logo, carbón #231f20, bordó #8e181d e IBM Plex Sans) sale de la carta 2026.
+FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17, Caddy y una PWA en JavaScript sin dependencias ni build. La identidad visual (logo, carbón #231f20, bordó #8e181d e IBM Plex Sans) sale de la carta 2026.
 
 ## Pendiente (siguientes pasos del plan)
 
 - Incidentes, recordatorios de clientes que no vienen hace más de 30 días y tablero para el dueño.
 - Importar contactos de WhatsApp como prospectos sin consentimiento.
 - Integración con Fudo (API v1alpha1) y encuesta post visita.
-- Roles y permisos, y acceso restringido a alergias.
-- Migraciones con Alembic. Hoy las tablas se crean solas al arrancar, así que cualquier cambio de esquema va a necesitar una migración.
+- Acceso restringido a alergias por rol.
