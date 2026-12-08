@@ -113,10 +113,11 @@ button.oscuro { background: transparent; color: var(--oro); border: 1px solid #6
 button.link { background: transparent; color: var(--brasa); text-decoration: underline; padding: 8px; }
 
 /* --- Ingreso con PIN --- */
-.ingreso { max-width: 520px; margin: 20px auto; }
-.ingreso h1 { text-align: center; }
-.personas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.persona { min-height: 64px; font-size: 18px; background: var(--card); border: 1px solid var(--line); }
+.ingreso { max-width: 640px; margin: 8vh auto 20px; text-align: center; }
+.ingreso h1 { margin-bottom: 20px; }
+.personas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.persona { flex: 0 1 180px; min-height: 64px; font-size: 18px; background: var(--card); border: 1px solid var(--line); }
+.ingreso .pin { max-width: 360px; margin: 0 auto; text-align: left; }
 .pin input { font-size: 28px; letter-spacing: 10px; text-align: center; }
 .teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .teclado button { min-height: 60px; font-size: 24px; }
