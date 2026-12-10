@@ -5,7 +5,18 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from .models import ESTADOS_LEYENDA, ESTADOS_RESERVA, NIVELES, ORIGENES, ROLES, TIPOS_DISPOSITIVO
+from .models import (
+    ESTADOS_LEYENDA,
+    ESTADOS_RESERVA,
+    NIVELES,
+    ORIGENES,
+    PREGUNTAS_ENCUESTA,
+    RESPUESTAS,
+    RESPUESTAS_CARNE,
+    ROLES,
+    SOLUCIONES,
+    TIPOS_DISPOSITIVO,
+)
 from .util import hoy
 
 
@@ -134,6 +145,92 @@ class VisitaIn(_Entrada):
         return _rango(v, h - timedelta(days=5 * 366), h, "La fecha de la visita")
 
 
+# --- Encuesta de los 3 minutos ----------------------------------------------------
+
+
+class EncuestaIn(_Entrada):
+    """Una por mesa: la de una reserva que llegó o la de una visita cargada desde la ficha."""
+
+    reserva_id: int | None = Field(default=None, ge=1)
+    visita_id: int | None = Field(default=None, ge=1)
+    temperatura: str = Field(pattern=_patron(RESPUESTAS))
+    punto_carne: str = Field(pattern=_patron(RESPUESTAS_CARNE))
+    sabor: str = Field(pattern=_patron(RESPUESTAS))
+    presentacion: str = Field(pattern=_patron(RESPUESTAS))
+    plato: Medio | None = None
+    solucion: str | None = Field(default=None, pattern=_patron(SOLUCIONES))
+    invitado: Texto(200) | None = None
+    costo_invitado: Plata | None = None
+    comentario: Texto(1000) | None = None
+
+    @model_validator(mode="after")
+    def _coherente(self):
+        if (self.reserva_id is None) == (self.visita_id is None):
+            raise ValueError("Indicá la mesa: una reserva o una visita")
+        if not any(getattr(self, campo) == "mal" for campo in PREGUNTAS_ENCUESTA):
+            # todo bien: no hay plato que arreglar ni nada que invitar
+            self.plato = self.solucion = self.invitado = self.costo_invitado = None
+            return self
+        if not self.plato:
+            raise ValueError("Indicá qué plato salió mal")
+        if not self.solucion:
+            raise ValueError("Indicá qué se hizo")
+        if self.solucion != "se_invito":
+            self.invitado = self.costo_invitado = None
+        elif not self.invitado:
+            raise ValueError("Indicá qué se invitó")
+        return self
+
+
+class EncuestaOut(_Base):
+    id: int
+    visita_id: int | None
+    reserva_id: int | None
+    fecha: date
+    temperatura: str
+    punto_carne: str
+    sabor: str
+    presentacion: str
+    plato: str | None
+    solucion: str | None
+    invitado: str | None
+    costo_invitado: Decimal | None
+    comentario: str | None
+    problemas: list[str]
+    todo_bien: bool
+    autor_id: int | None
+    autor_nombre: str | None
+    creado: datetime
+
+
+class MesaEncuesta(_Base):
+    """La mesa a la que se le hace la encuesta, para el encabezado de la pantalla."""
+
+    reserva_id: int | None
+    visita_id: int | None
+    cliente_id: int | None
+    nombre: str
+    fecha: date
+    hora: time | None
+    mesa: str | None
+    personas: int | None
+    encuesta: EncuestaOut | None
+
+
+class EncuestaDelDia(EncuestaOut):
+    nombre: str
+    mesa: str | None
+    cliente_id: int | None
+
+
+class EncuestasDia(_Base):
+    fecha: date
+    hechas: int
+    con_problemas: int
+    total_invitado: Decimal
+    encuestas: list[EncuestaDelDia]
+
+
 class VisitaOut(_Base):
     id: int
     cliente_id: int
@@ -147,6 +244,7 @@ class VisitaOut(_Base):
     notas: str | None
     autor_nombre: str | None
     creado: datetime
+    encuesta: EncuestaOut | None = None
 
 
 class LeyendaIn(_Entrada):
