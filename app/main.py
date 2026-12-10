@@ -17,7 +17,7 @@ from .auth import dispositivo_de
 from .config import settings
 from .db import SessionLocal
 from .errores import ApiError
-from .routers import acceso, admin, clientes, reservas
+from .routers import acceso, admin, clientes, encuestas, reservas
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("crm")
@@ -163,6 +163,7 @@ async def conflicto(request: Request, exc: IntegrityError):
 app.include_router(acceso.router)
 app.include_router(clientes.router)
 app.include_router(reservas.router)
+app.include_router(encuestas.router)
 app.include_router(admin.router)
 
 

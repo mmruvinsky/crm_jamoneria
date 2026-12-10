@@ -11,6 +11,7 @@ El CRM guarda datos personales de clientes, incluidas alergias, que son **datos 
 | Gustos: platos, vinos, punto de la carne, mesa, preferencias, lo que no le gusta | Personalizar el servicio |
 | **Alergias y restricciones** (dato de salud) | Solo para el servicio, para evitar riesgos |
 | Notas del equipo, visitas (fecha, mesa, total, satisfacción) y leyendas | Historial del cliente |
+| Encuesta de los 3 minutos: cómo salió cada punto, qué plato falló, qué se hizo, qué se invitó y su costo, y un comentario opcional | Arreglar a tiempo lo que salió mal y avisar en la próxima visita |
 | Consentimiento de datos (con fecha y quién lo registró) y consentimiento para WhatsApp | Registro de la base legal. Son independientes |
 
 Del equipo se guarda nombre, rol y el PIN (solo su hash: argon2 con un secreto del servidor). Si el dueño elimina a una persona, se borra su PIN y no puede entrar más, pero su nombre queda en lo que cargó y en la auditoría.
@@ -29,9 +30,9 @@ Del equipo se guarda nombre, rol y el PIN (solo su hash: argon2 con un secreto d
 
 Un gerente o el dueño usa **Borrar ficha** en la ficha del cliente. En ese momento:
 
-1. Se borran la ficha, sus notas, visitas y leyendas.
+1. Se borran la ficha, sus notas, visitas, leyendas y las encuestas de esas visitas.
 2. Se borran sus reservas pendientes.
-3. Sus reservas pasadas quedan como "Cliente eliminado", sin teléfono, notas ni ocasión. Así no cambian los cubiertos de los días anteriores.
+3. Sus reservas pasadas quedan como "Cliente eliminado", sin teléfono, notas ni ocasión. Así no cambian los cubiertos de los días anteriores. Si alguna tenía encuesta (mesa que llegó sin ficha), se le borra el comentario.
 4. La auditoría registra "borrar cliente #id", sin ningún dato personal.
 
 Los backups cifrados conservan los datos borrados hasta que vencen: 30 días por defecto (`BACKUP_DIAS`). Si se restaura un backup, hay que volver a borrar las fichas que se habían borrado después de la fecha de ese backup.

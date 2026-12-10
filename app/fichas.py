@@ -76,6 +76,8 @@ def borrar(db: Session, actor: Actor, c: models.Cliente) -> None:
     - Notas, visitas y leyendas se borran con la ficha.
     - Reservas pendientes (confirmadas desde hoy en adelante): se borran.
     - Reservas pasadas o ya resueltas: quedan anónimas (para no alterar los cubiertos de cada día).
+    - Encuestas: las de sus visitas se borran con ellas. Las de sus reservas anónimas quedan sin
+      comentario (lo demás es sobre el plato, no sobre la persona).
     """
     pendientes = select(models.Reserva).where(
         models.Reserva.cliente_id == c.id,
@@ -85,6 +87,13 @@ def borrar(db: Session, actor: Actor, c: models.Cliente) -> None:
     for r in db.scalars(pendientes):
         db.delete(r)
     db.flush()
+    db.execute(
+        update(models.Encuesta)
+        .where(
+            models.Encuesta.reserva_id.in_(select(models.Reserva.id).where(models.Reserva.cliente_id == c.id))
+        )
+        .values(comentario=None)
+    )
     db.execute(
         update(models.Reserva)
         .where(models.Reserva.cliente_id == c.id)
