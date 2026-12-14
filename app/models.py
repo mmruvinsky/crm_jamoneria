@@ -32,6 +32,12 @@ ACCIONES = ("crear", "editar", "borrar", "fusionar", "exportar", "login", "login
 RESPUESTAS = ("bien", "mal")
 RESPUESTAS_CARNE = ("bien", "mal", "no_aplica")
 SOLUCIONES = ("se_corrigio", "se_cambio", "se_invito", "no_quiso_cambio")
+# Encuesta por WhatsApp del día siguiente (misma escala que la encuesta en papel)
+CALIFICACIONES = ("excelente", "buena", "regular", "mala")
+CALIFICACIONES_VINO = (*CALIFICACIONES, "no_tomo")
+VOLVERIA = ("si", "tal_vez", "no")
+ESTADOS_WHATSAPP = ("enviada", "respondida", "omitida")
+CANALES_WHATSAPP = ("manual", "api")
 PREGUNTAS_ENCUESTA = {
     "temperatura": "temperatura del plato",
     "punto_carne": "punto de la carne",
@@ -309,6 +315,9 @@ class Visita(Base):
     encuesta: Mapped["Encuesta | None"] = relationship(
         back_populates="visita", cascade="all, delete-orphan", passive_deletes=True
     )
+    encuesta_whatsapp: Mapped["EncuestaWhatsapp | None"] = relationship(
+        back_populates="visita", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     @property
     def autor_nombre(self) -> str | None:
@@ -364,6 +373,62 @@ class Encuesta(Base):
     @property
     def autor_nombre(self) -> str | None:
         return self.autor.nombre if self.autor else None
+
+
+class EncuestaWhatsapp(Base):
+    """Encuesta que recibe el cliente por WhatsApp al día siguiente de la visita.
+
+    El link lleva un token al azar; acá se guarda solo su hash. Se responde una vez y vence.
+    `omitida`: no se mandó (el equipo la salteó, o la mesa tuvo un problema y se la llama).
+    """
+
+    __tablename__ = "encuestas_whatsapp"
+    __table_args__ = (
+        CheckConstraint(_en("estado", ESTADOS_WHATSAPP), name="estado"),
+        CheckConstraint(f"canal IS NULL OR {_en('canal', CANALES_WHATSAPP)}", name="canal"),
+        CheckConstraint(f"experiencia IS NULL OR {_en('experiencia', CALIFICACIONES)}", name="experiencia"),
+        CheckConstraint(f"vinos IS NULL OR {_en('vinos', CALIFICACIONES_VINO)}", name="vinos"),
+        CheckConstraint(f"ambiente IS NULL OR {_en('ambiente', CALIFICACIONES)}", name="ambiente"),
+        CheckConstraint(f"volveria IS NULL OR {_en('volveria', VOLVERIA)}", name="volveria"),
+        Index(None, "respondida"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    visita_id: Mapped[int] = mapped_column(ForeignKey("visitas.id", ondelete="CASCADE"), unique=True)
+    estado: Mapped[str] = mapped_column(String(12))
+    canal: Mapped[str | None] = mapped_column(String(10))
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    enviada: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    enviada_por_id: Mapped[int | None] = _fk_usuario()
+    vence: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    respondida: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    experiencia: Mapped[str | None] = mapped_column(String(10))
+    vinos: Mapped[str | None] = mapped_column(String(10))
+    ambiente: Mapped[str | None] = mapped_column(String(10))
+    volveria: Mapped[str | None] = mapped_column(String(10))
+    lo_mejor: Mapped[str | None] = mapped_column(String(300))
+    mejorar: Mapped[str | None] = mapped_column(Text)
+    llamado: Mapped[datetime | None] = mapped_column(UTCDateTime)  # el gerente ya lo llamó
+    llamado_por_id: Mapped[int | None] = _fk_usuario()
+    creado: Mapped[datetime] = mapped_column(UTCDateTime, default=ahora)
+
+    visita: Mapped[Visita] = relationship(back_populates="encuesta_whatsapp")
+    enviada_por: Mapped[Usuario | None] = relationship(foreign_keys=[enviada_por_id], lazy="joined")
+    llamado_por: Mapped[Usuario | None] = relationship(foreign_keys=[llamado_por_id], lazy="joined")
+
+    @property
+    def requiere_llamado(self) -> bool:
+        return self.estado == "respondida" and (
+            self.experiencia in ("regular", "mala") or self.volveria == "no"
+        )
+
+    @property
+    def enviada_por_nombre(self) -> str | None:
+        return self.enviada_por.nombre if self.enviada_por else None
+
+    @property
+    def llamado_por_nombre(self) -> str | None:
+        return self.llamado_por.nombre if self.llamado_por else None
 
 
 class Nota(Base):
