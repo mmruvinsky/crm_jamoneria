@@ -1,6 +1,18 @@
-// Cachea la app para que abra rápido; los datos siempre se piden en vivo.
-const CACHE = "crm-mm-v3";
-const SHELL = ["/", "/static/styles.css", "/static/app.js", "/manifest.webmanifest", "/static/icons/logo-blanco.svg", "/static/fonts/plex-400.woff2", "/static/fonts/plex-600.woff2", "/static/fonts/plex-700.woff2"];
+// Cachea solo el "cascarón" de la app (HTML sin datos, JS, CSS, fuentes e íconos) para que abra rápido.
+// Nunca cachea /api/ (datos de clientes) ni /acceso. __VERSION__ lo reemplaza el servidor con un hash
+// de los archivos estáticos: cada despliegue que cambia la PWA renueva la caché.
+const CACHE = "crm-mm-__VERSION__";
+const SHELL = [
+  "/static/styles.css?v=__VERSION__",
+  "/static/app.js?v=__VERSION__",
+  "/manifest.webmanifest",
+  "/static/icons/logo-blanco.svg",
+  "/static/icons/icon-192.png",
+  "/static/fonts/plex-400.woff2",
+  "/static/fonts/plex-600.woff2",
+  "/static/fonts/plex-700.woff2",
+];
+const NUNCA = ["/api/", "/acceso", "/healthz", "/sw.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -8,22 +20,46 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys()
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.pathname.startsWith("/api/") || url.pathname === "/acceso") return;
-  // red primero, caché si no hay conexión
-  e.respondWith(
-    fetch(e.request)
-      .then((r) => {
-        const copia = r.clone();
-        if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, copia));
-        return r;
-      })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match("/")))
-  );
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  if (NUNCA.some((p) => url.pathname.startsWith(p))) return; // siempre a la red, sin caché
+
+  if (req.mode === "navigate") {
+    // la página es solo el cascarón (los datos llegan por /api/): red primero, la copia si no hay conexión
+    e.respondWith(
+      fetch(req)
+        .then((r) => {
+          if (r.ok && !r.redirected) {
+            const copia = r.clone();
+            caches.open(CACHE).then((c) => c.put("/", copia));
+          }
+          return r;
+        })
+        .catch(() => caches.match("/"))
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith("/static/") || url.pathname === "/manifest.webmanifest") {
+    e.respondWith(
+      caches.match(req).then((cacheado) =>
+        cacheado ||
+        fetch(req).then((r) => {
+          if (r.ok) {
+            const copia = r.clone();
+            caches.open(CACHE).then((c) => c.put(req, copia));
+          }
+          return r;
+        })
+      )
+    );
+  }
 });

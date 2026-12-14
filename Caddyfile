@@ -1,5 +1,19 @@
-# HTTPS automático con Let's Encrypt para el dominio definido en .env
+# HTTPS automático con Let's Encrypt para el dominio definido en .env.
+# Sin directiva "log": Caddy no guarda logs de acceso (las URLs de búsqueda tienen nombres).
 {$DOMINIO} {
 	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-Via
+	}
+
 	reverse_proxy app:8000
 }

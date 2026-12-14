@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,20 +9,29 @@
   <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
   <link rel="preload" href="/static/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=__VERSION__">
 </head>
 <body>
+  <a class="saltar" href="#vista">Ir al contenido</a>
   <header class="top">
     <a class="brand" href="#/hoy"><img src="/static/icons/logo-blanco.svg" alt="Miguel Martín Jamonería"><span>Clientes</span></a>
-    <div id="estado-red" class="red" hidden>Sin conexión</div>
+    <div class="top-der">
+      <div id="estado-red" class="red" role="status" hidden>Sin conexión</div>
+      <div id="quien" class="quien" hidden>
+        <span id="quien-nombre"></span>
+        <button type="button" id="salir" class="chico oscuro">Salir</button>
+      </div>
+    </div>
   </header>
-  <main id="vista"></main>
-  <nav class="tabs">
+  <main id="vista" tabindex="-1"></main>
+  <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
     <a href="#/hoy" data-tab="hoy">Hoy</a>
     <a href="#/clientes" data-tab="clientes">Clientes</a>
+    <a href="#/admin" data-tab="admin" id="tab-admin" hidden>Equipo</a>
     <a href="#/reserva/nueva" data-tab="reserva" class="accion">+ Reserva</a>
   </nav>
-  <div id="toast" class="toast" hidden></div>
-  <script src="/static/app.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="dialogo" class="dialogo"></dialog>
+  <script src="/static/app.js?v=__VERSION__"></script>
 </body>
 </html>

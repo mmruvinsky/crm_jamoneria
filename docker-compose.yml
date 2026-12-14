@@ -10,7 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U crm"]
+      test: ["CMD-SHELL", "pg_isready -U crm -d crm"]
       interval: 5s
       retries: 10
 
@@ -21,21 +21,38 @@ services:
       db:
         condition: service_healthy
     environment:
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: postgresql+psycopg://crm:${DB_PASSWORD}@db:5432/crm
-      ACCESS_KEY: ${ACCESS_KEY:-}
-      APP_TZ: America/Argentina/San_Juan
+      ACCESS_KEY: ${ACCESS_KEY:?Definí ACCESS_KEY en .env}
+      SECRET_KEY: ${SECRET_KEY:?Definí SECRET_KEY en .env}
+      DOMINIO: ${DOMINIO:?Definí DOMINIO en .env}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      APP_TZ: ${APP_TZ:-America/Argentina/San_Juan}
+      INACTIVIDAD_COMPARTIDO_MIN: ${INACTIVIDAD_COMPARTIDO_MIN:-10}
+      INACTIVIDAD_PERSONAL_MIN: ${INACTIVIDAD_PERSONAL_MIN:-480}
+      SESION_MAX_HORAS: ${SESION_MAX_HORAS:-16}
+      LOGIN_MAX_INTENTOS: ${LOGIN_MAX_INTENTOS:-5}
+      LOGIN_BLOQUEO_MIN: ${LOGIN_BLOQUEO_MIN:-15}
+    # sin puertos publicados: solo Caddy llega a la app
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    depends_on: [app]
+    depends_on:
+      app:
+        condition: service_healthy
     ports: ["80:80", "443:443"]
     environment:
       DOMINIO: ${DOMINIO:?Definí DOMINIO en .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   pgdata:
   caddy_data:
+  caddy_config:

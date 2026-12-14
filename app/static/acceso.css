@@ -1,0 +1,14 @@
+@font-face { font-family: "Plex"; src: url(/static/fonts/plex-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex"; src: url(/static/fonts/plex-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+* { box-sizing: border-box; }
+body.acceso { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  background: #231f20; color: #efe6d8; font: 17px/1.4 "Plex", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.acceso-form { display: grid; gap: 10px; width: min(340px, 100%); }
+.acceso-logo { width: 200px; margin: 0 auto 6px; }
+h1 { font-size: 20px; margin: 0; text-align: center; }
+.acceso-ayuda { margin: 0 0 6px; font-size: 15px; color: #d6cbbb; text-align: center; }
+label { font-size: 14px; font-weight: 600; color: #d6cbbb; margin-top: 4px; }
+input { font: inherit; padding: 12px 14px; min-height: 48px; border-radius: 8px; border: 1px solid #6f6766; background: #fff; color: #231f20; }
+button { font: inherit; font-weight: 600; min-height: 48px; margin-top: 8px; border: 0; border-radius: 8px; background: #8e181d; color: #fff; cursor: pointer; }
+input:focus-visible, button:focus-visible { outline: 3px solid #efe6d8; outline-offset: 2px; }
+.error { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; color: #8e181d; font-weight: 600; }

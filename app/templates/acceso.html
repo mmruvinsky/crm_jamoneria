@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#231f20">
+  <title>Habilitar dispositivo · MM Jamonería</title>
+  <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/static/acceso.css">
+</head>
+<body class="acceso">
+  <main>
+    <form method="post" action="/acceso" class="acceso-form">
+      <img src="/static/icons/logo-blanco.svg" alt="Miguel Martín Jamonería" class="acceso-logo">
+      <h1>Habilitar este dispositivo</h1>
+      <p class="acceso-ayuda">Se hace una sola vez por estación o celular. Después cada persona entra con su PIN.</p>
+      {{error}}
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <label for="nombre">Nombre del dispositivo</label>
+      <input id="nombre" name="nombre" maxlength="60" placeholder="Salón, Afuera, celular de Ana…" value="{{nombre}}" autocomplete="off">
+      <label for="clave">Clave del restaurante</label>
+      <input id="clave" name="clave" type="password" required autocomplete="current-password" autofocus>
+      <button type="submit">Habilitar</button>
+    </form>
+  </main>
+</body>
+</html>
