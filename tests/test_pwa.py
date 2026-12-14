@@ -31,7 +31,10 @@ def test_app_js_escapa_lo_que_inserta():
     `extra` (atributos fijos escritos en el código) y `acciones` (botones de tarjetaReserva).
     """
     js = (STATIC / "app.js").read_text()
-    helpers = "esc|si|cada|campo|area|selector|chipsAlertas|tarjetaReserva|tarjetaCliente"
+    helpers = (
+        "esc|si|cada|campo|area|selector|chipsAlertas|tarjetaReserva|tarjetaCliente"
+        "|botonEncuesta|resumenEncuesta|resumenEncuestasDia|opcion|pregunta"
+    )
     seguros = re.compile(rf"^\$\{{\s*(({helpers})\(|(cuerpo|extra|acciones)\}})")
     sospechosos = []
     for plantilla in re.findall(r"`[^`]*`", js, flags=re.S):

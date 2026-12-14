@@ -19,7 +19,7 @@ def cargar_ficha(db: Session, cid: int) -> models.Cliente | None:
         .where(models.Cliente.id == cid)
         .options(
             selectinload(models.Cliente.notas),
-            selectinload(models.Cliente.visitas),
+            selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta),
             selectinload(models.Cliente.leyendas),
             selectinload(models.Cliente.consentimiento_datos_por),
         )
@@ -128,11 +128,17 @@ def exportar_cliente(cid: int, db: Session = Depends(get_db), actor: Actor = Dep
     reservas = db.scalars(
         select(models.Reserva).where(models.Reserva.cliente_id == cid).order_by(models.Reserva.fecha)
     ).all()
+    # encuestas de reservas que llegaron sin ficha y después se vincularon (las demás van en cada visita)
+    encuestas = db.scalars(
+        select(models.Encuesta).where(models.Encuesta.reserva_id.in_([r.id for r in reservas]))
+    ).all()
     datos = {
         "exportado": hoy().isoformat(),
         "ficha": schemas.ClienteOut.model_validate(c).model_dump(mode="json"),
         "reservas": [schemas.ReservaOut.model_validate(r).model_dump(mode="json", exclude={"cliente"})
                      for r in reservas],
+        "encuestas_de_reservas": [schemas.EncuestaOut.model_validate(e).model_dump(mode="json")
+                                  for e in encuestas],
     }  # fmt: skip
     actor.auditar(db, "exportar", "cliente", cid)
     db.commit()

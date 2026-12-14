@@ -28,6 +28,16 @@ ORIGENES = ("whatsapp", "telefono", "presencial")
 ESTADOS_LEYENDA = ("idea", "preparada", "hecha")
 TIPOS_DISPOSITIVO = ("compartido", "personal")
 ACCIONES = ("crear", "editar", "borrar", "fusionar", "exportar", "login", "login_fallido", "revocar")
+# Encuesta de los 3 minutos
+RESPUESTAS = ("bien", "mal")
+RESPUESTAS_CARNE = ("bien", "mal", "no_aplica")
+SOLUCIONES = ("se_corrigio", "se_cambio", "se_invito", "no_quiso_cambio")
+PREGUNTAS_ENCUESTA = {
+    "temperatura": "temperatura del plato",
+    "punto_carne": "punto de la carne",
+    "sabor": "sabor y sazón",
+    "presentacion": "presentación",
+}
 
 
 def _en(col: str, valores: tuple[str, ...]) -> str:
@@ -295,6 +305,61 @@ class Visita(Base):
 
     cliente: Mapped[Cliente] = relationship(back_populates="visitas")
     autor: Mapped[Usuario | None] = relationship(lazy="joined")
+    # la encuesta se borra con la visita (y con la ficha, derecho de supresión)
+    encuesta: Mapped["Encuesta | None"] = relationship(
+        back_populates="visita", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def autor_nombre(self) -> str | None:
+        return self.autor.nombre if self.autor else None
+
+
+class Encuesta(Base):
+    """Encuesta de los 3 minutos: una por mesa, apenas se sirven los platos.
+
+    Va en la visita cuando la mesa tiene ficha. Si la reserva llegó sin ficha, va en la reserva.
+    """
+
+    __tablename__ = "encuestas"
+    __table_args__ = (
+        CheckConstraint(_en("temperatura", RESPUESTAS), name="temperatura"),
+        CheckConstraint(_en("punto_carne", RESPUESTAS_CARNE), name="punto_carne"),
+        CheckConstraint(_en("sabor", RESPUESTAS), name="sabor"),
+        CheckConstraint(_en("presentacion", RESPUESTAS), name="presentacion"),
+        CheckConstraint(f"solucion IS NULL OR {_en('solucion', SOLUCIONES)}", name="solucion"),
+        CheckConstraint("costo_invitado IS NULL OR costo_invitado >= 0", name="costo_invitado"),
+        CheckConstraint("(visita_id IS NULL) <> (reserva_id IS NULL)", name="mesa"),
+        Index(None, "fecha"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    visita_id: Mapped[int | None] = mapped_column(ForeignKey("visitas.id", ondelete="CASCADE"), unique=True)
+    reserva_id: Mapped[int | None] = mapped_column(ForeignKey("reservas.id", ondelete="CASCADE"), unique=True)
+    fecha: Mapped[date] = mapped_column(Date)  # el día de la mesa
+    temperatura: Mapped[str] = mapped_column(String(10))
+    punto_carne: Mapped[str] = mapped_column(String(10))
+    sabor: Mapped[str] = mapped_column(String(10))
+    presentacion: Mapped[str] = mapped_column(String(10))
+    plato: Mapped[str | None] = mapped_column(String(120))  # qué plato falló
+    solucion: Mapped[str | None] = mapped_column(String(20))
+    invitado: Mapped[str | None] = mapped_column(String(200))  # qué se invitó
+    costo_invitado: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    comentario: Mapped[str | None] = mapped_column(Text)
+    autor_id: Mapped[int | None] = _fk_usuario()
+    creado: Mapped[datetime] = mapped_column(UTCDateTime, default=ahora)
+
+    visita: Mapped[Visita | None] = relationship(back_populates="encuesta")
+    reserva: Mapped["Reserva | None"] = relationship()
+    autor: Mapped[Usuario | None] = relationship(lazy="joined")
+
+    @property
+    def problemas(self) -> list[str]:
+        return [texto for campo, texto in PREGUNTAS_ENCUESTA.items() if getattr(self, campo) == "mal"]
+
+    @property
+    def todo_bien(self) -> bool:
+        return not self.problemas
 
     @property
     def autor_nombre(self) -> str | None:

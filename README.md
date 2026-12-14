@@ -13,6 +13,7 @@ Qué datos se guardan y quién ve qué: [SECURITY.md](SECURITY.md).
 - **Nota rápida:** "Lo que escuchamos en la mesa", en texto libre. Queda a nombre de quien está logueado.
 - **Reservas:** al escribir nombre o teléfono, la app sugiere la ficha existente. Con teléfono nuevo, crea la ficha sola. Sin teléfono, pregunta: usar una ficha parecida, crear una nueva o guardar sin ficha.
 - **Llegó:** registra la visita en el historial del cliente.
+- **Encuesta de los 3 minutos:** apenas se sirven los platos, el encargado de la mesa pregunta y la carga desde la tarjeta de la reserva ("Encuesta 3 min") o, si la mesa no tenía reserva, desde la visita en la ficha. Son cuatro preguntas (temperatura del plato, punto de la carne, sabor y sazón, presentación) con "Todo perfecto" en un toque. Si algo falló, se anota qué plato, qué se hizo (se corrigió, se cambió el plato, se invitó o el cliente no quiso cambio) y, si se invitó, qué y cuánto costó. Queda en la visita, y en la próxima reserva del cliente el briefing avisa "La última vez falló: …". El gerente ve en **Hoy** cuántas se hicieron, lo que falló y el total invitado del día.
 - **Leyendas:** disparador, gesto, responsable, fecha, costo y estado (idea, preparada o hecha), más la reacción del cliente.
 - **Fusionar fichas:** junta dos fichas duplicadas. Notas, visitas, leyendas y reservas pasan a la que queda y las alergias se suman.
 - **Borrar ficha y exportar datos:** derecho de supresión y de acceso de la Ley 25.326.
@@ -27,6 +28,8 @@ Si se corta la red al guardar, lo escrito queda en el formulario con un botón "
 | Ver fichas, briefing y reservas                       |  ✓   |    ✓    |   ✓   |
 | Crear fichas, cargar notas, visitas y reservas, "Llegó" | ✓  |    ✓    |   ✓   |
 | Borrar sus propias notas                              |  ✓   |    ✓    |   ✓   |
+| Hacer la encuesta de los 3 minutos y borrar la suya   |  ✓   |    ✓    |   ✓   |
+| Ver el resumen de encuestas del día, borrar cualquiera |     |    ✓    |   ✓   |
 | Editar fichas y reservas, "No vino", borrar cualquier nota |  |   ✓    |   ✓   |
 | Crear y editar leyendas                               |      |    ✓    |   ✓   |
 | Fusionar y borrar fichas                              |      |    ✓    |   ✓   |

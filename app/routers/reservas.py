@@ -161,7 +161,8 @@ def borrar_reserva(rid: int, db: Session = Depends(get_db), actor: Actor = Depen
 # --- Briefing del servicio ----------------------------------------------------
 
 
-def _alertas(c: models.Cliente, fecha: date, ultima_visita: date | None) -> list[dict]:
+def _alertas(c: models.Cliente, fecha: date, ultima: models.Visita | None) -> list[dict]:
+    ultima_visita = ultima.fecha if ultima else None
     a = []
     if c.tiene_alergias:
         a.append({"tipo": "alergia", "texto": f"Alergia / restricción: {c.alergias}"})
@@ -178,9 +179,25 @@ def _alertas(c: models.Cliente, fecha: date, ultima_visita: date | None) -> list
         a.append({"tipo": "primera", "texto": "Primera visita registrada"})
     elif (fecha - ultima_visita).days > 30:
         a.append({"tipo": "vuelve", "texto": f"Vuelve después de {(fecha - ultima_visita).days} días"})
+    if ultima and ultima.encuesta and ultima.encuesta.problemas:
+        e = ultima.encuesta
+        texto = "La última vez falló: " + ", ".join(e.problemas) + (f" ({e.plato})" if e.plato else "")
+        a.append({"tipo": "encuesta", "texto": texto})
     if not c.consentimiento_datos:
         a.append({"tipo": "consentimiento", "texto": "Sin consentimiento de datos: pedirlo"})
     return a
+
+
+def _encuestas_por_reserva(db: Session, ids: list[int]) -> dict[int, models.Encuesta]:
+    """La encuesta de cada reserva: en la reserva (llegó sin ficha) o en su visita."""
+    if not ids:
+        return {}
+    filas = db.execute(
+        select(models.Encuesta, models.Visita.reserva_id)
+        .outerjoin(models.Visita, models.Encuesta.visita_id == models.Visita.id)
+        .where(or_(models.Encuesta.reserva_id.in_(ids), models.Visita.reserva_id.in_(ids)))
+    ).all()
+    return {e.reserva_id or rid: e for e, rid in filas}
 
 
 @router.get("/briefing")
@@ -192,21 +209,25 @@ def briefing(fecha: date | None = None, db: Session = Depends(get_db), _: Actor 
         .where(models.Reserva.fecha == fecha, models.Reserva.estado != "cancelada")
         .options(
             cli.selectinload(models.Cliente.notas),
-            cli.selectinload(models.Cliente.visitas),
+            cli.selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta),
             cli.selectinload(models.Cliente.leyendas),
         )
         .order_by(models.Reserva.hora.is_(None), models.Reserva.hora, models.Reserva.id)
     ).all()
 
+    encuestas = _encuestas_por_reserva(db, [r.id for r in reservas])
     items = []
     for r in reservas:
         c = r.cliente
+        e = encuestas.get(r.id)
         item = {
             "reserva": schemas.ReservaOut.model_validate(r).model_dump(mode="json"),
+            "encuesta": schemas.EncuestaOut.model_validate(e).model_dump(mode="json") if e else None,
             "cliente": None, "alertas": [], "notas": [], "leyendas": [],
         }  # fmt: skip
         if c:
-            previas = [v.fecha for v in c.visitas if v.fecha < fecha]
+            # las visitas vienen de la más nueva a la más vieja
+            previas = [v for v in c.visitas if v.fecha < fecha]
             item["cliente"] = {
                 "id": c.id, "nombre": c.nombre, "empresa": c.empresa, "cargo": c.cargo, "nivel": c.nivel,
                 "platos_favoritos": c.platos_favoritos, "vinos_favoritos": c.vinos_favoritos,
@@ -215,7 +236,7 @@ def briefing(fecha: date | None = None, db: Session = Depends(get_db), _: Actor 
                 "familiares": c.familiares, "idioma": c.idioma, "notas_equipo": c.notas_equipo,
                 "consentimiento_datos": c.consentimiento_datos, "visitas": len(previas),
             }  # fmt: skip
-            item["alertas"] = _alertas(c, fecha, max(previas) if previas else None)
+            item["alertas"] = _alertas(c, fecha, previas[0] if previas else None)
             item["notas"] = [
                 {"texto": n.texto, "autor": n.autor_nombre, "creado": n.creado.isoformat()}
                 for n in c.notas[:3]

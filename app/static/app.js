@@ -206,7 +206,8 @@ function formDatos(contenedor) {
   for (const el of campos) {
     if (!el.name) continue;
     const v = el.value.trim();
-    if (el.type === "checkbox") o[el.name] = el.checked;
+    if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
+    else if (el.type === "checkbox") o[el.name] = el.checked;
     else if (el.type === "number") o[el.name] = v === "" ? null : Number(v);
     else if (el.dataset.tipo === "plata") o[el.name] = v === "" ? null : aDecimal(v); // texto, nunca float
     else o[el.name] = v === "" ? null : v;
@@ -366,7 +367,10 @@ async function elegirFicha(nombre, textoSinFicha) {
 async function vistaHoy(fecha) {
   fecha = fecha || hoyISO();
   vista.innerHTML = `<div class="vacio">Cargando…</div>`;
-  const b = await api("/briefing?fecha=" + encodeURIComponent(fecha));
+  const [b, enc] = await Promise.all([
+    api("/briefing?fecha=" + encodeURIComponent(fecha)),
+    puede("gerente") ? api("/encuestas?fecha=" + encodeURIComponent(fecha)) : null,
+  ]);
   const llegaron = b.reservas.filter((i) => i.reserva.estado === "llego").length;
   const leyendas = b.reservas.flatMap((i) => i.leyendas.map((l) => ({ ...l, nombre: i.cliente.nombre })));
   const esHoy = fecha === hoyISO();
@@ -388,6 +392,8 @@ async function vistaHoy(fecha) {
       <a class="leyenda bloque" href="#/cliente/${esc(l.cliente_id)}"><b>${esc(l.nombre)}</b> · ${esc(l.gesto)}
         <div class="mute">Porque: ${esc(l.disparador)}${si(l.responsable, ` · Responsable: ${esc(l.responsable)}`)} · ${esc(l.estado)}</div>
       </a>`))}
+
+    ${resumenEncuestasDia(enc)}
 
     <h2>Reservas</h2>
     ${b.reservas.length ? cada(b.reservas, tarjetaReserva)
@@ -447,7 +453,8 @@ function tarjetaReserva(i) {
     if (c.notas_equipo) datos.push("Nota: " + esc(c.notas_equipo));
   }
   const detalle = `${r.personas} pers.` + (r.mesa ? " · Mesa " + r.mesa : "") + (r.ocasion ? " · " + r.ocasion : "") + (c ? ` · ${c.visitas} visitas antes` : "");
-  const acciones = r.estado === "llego" ? `<span class="chip estado-llego">Llegó</span>`
+  const acciones = r.estado === "llego"
+    ? `<div class="fila"><span class="chip estado-llego">Llegó</span>${botonEncuesta("#/encuesta?reserva=" + r.id, i.encuesta)}</div>`
     : r.estado === "no_vino" ? `<span class="chip estado-no_vino">No vino</span>`
     : `<div class="fila"><button type="button" class="ok" data-llego="${esc(r.id)}">Llegó</button>
        ${si(puede("gerente"), `<button type="button" class="chico" data-estado="${esc(r.id)}:no_vino">No vino</button>`)}</div>`;
@@ -575,7 +582,8 @@ async function vistaCliente(id) {
     ${cada(c.visitas, (v) => `<div class="card"><div class="fila entre"><b>${esc(fechaCorta(v.fecha))}</b>
       <span class="mute">${esc([v.mesa && "Mesa " + v.mesa, v.personas && v.personas + " pers."].filter(Boolean).join(" · "))}</span></div>
       <div class="mute">${esc([v.ocasion, v.total && plata(v.total), v.satisfaccion && "Satisfacción " + v.satisfaccion + "/5", v.autor_nombre && "Cargó: " + v.autor_nombre].filter(Boolean).join(" · "))}</div>
-      ${si(v.notas, `<div>${esc(v.notas)}</div>`)}</div>`) || `<div class="mute">Sin visitas registradas.</div>`}
+      ${si(v.notas, `<div>${esc(v.notas)}</div>`)}
+      ${si(v.encuesta || v.fecha >= sumarDias(hoyISO(), -1), '<div class="mt-8">' + botonEncuesta("#/encuesta?visita=" + v.id + "&desde=cliente", v.encuesta) + "</div>")}</div>`) || `<div class="mute">Sin visitas registradas.</div>`}
     <details class="card mt-10"><summary><b>+ Registrar visita sin reserva</b></summary>
       <form id="f-visita">
         <div class="grid2">
@@ -799,6 +807,113 @@ async function vistaNuevaReserva(params) {
   });
 }
 
+// ---------------------------------------------------------------- Encuesta de los 3 minutos
+// Apenas se sirven los platos. Pasados los 3 minutos ya no se arregla un plato: solo queda invitar.
+
+const PREGUNTAS = [["temperatura", "Temperatura del plato"], ["punto_carne", "Punto de la carne", true], ["sabor", "Sabor y sazón"], ["presentacion", "Presentación"]];
+const SOLUCIONES = [["se_corrigio", "Se corrigió"], ["se_cambio", "Se cambió el plato"], ["se_invito", "Se invitó"], ["no_quiso_cambio", "El cliente no quiso cambio"]];
+const NOMBRE_SOLUCION = Object.fromEntries(SOLUCIONES);
+
+const linkEncuesta = (e) => (e.visita_id ? "#/encuesta?visita=" + e.visita_id : "#/encuesta?reserva=" + e.reserva_id);
+
+function botonEncuesta(href, e) {
+  if (!e) return `<a class="btn chico pri" href="${esc(href)}">Encuesta 3 min</a>`;
+  if (e.todo_bien) return `<a class="btn chico encuesta-ok" href="${esc(href)}">Encuesta: todo bien</a>`;
+  return `<a class="btn chico encuesta-mal" href="${esc(href)}">Falló: ${esc(e.problemas.join(", "))}</a>`;
+}
+
+function resumenEncuesta(e) {
+  return `${si(e.todo_bien, `<b class="txt-ok">✓ Todo perfecto</b>`)}
+    ${si(!e.todo_bien, `<b class="txt-mal">Falló: ${esc(e.problemas.join(", "))}</b>
+       <div>${esc(e.plato || "")}${si(e.solucion && e.solucion !== "se_invito", ` · ${esc(NOMBRE_SOLUCION[e.solucion])}`)}</div>`)}
+    ${si(e.invitado, `<div>Se invitó: ${esc(e.invitado)}${si(e.costo_invitado, ` (${esc(plata(e.costo_invitado))})`)}</div>`)}
+    ${si(e.comentario, `<div class="mute">“${esc(e.comentario)}”</div>`)}`;
+}
+
+// Para el gerente en Hoy: cuántas se hicieron, cuánto se invitó y el detalle de lo que falló
+function resumenEncuestasDia(enc) {
+  if (!enc || !enc.hechas) return "";
+  return `<h2>Encuesta de los 3 minutos</h2>
+    <div class="card">${esc(enc.hechas)} hechas · ${esc(enc.con_problemas)} con problemas${si(enc.total_invitado !== "0.00", ` · Invitado: <b>${esc(plata(enc.total_invitado))}</b>`)}</div>
+    ${cada(enc.encuestas.filter((e) => !e.todo_bien), (e) => `<a class="card bloque" href="${esc(linkEncuesta(e))}">
+      <div class="fila entre"><b>${esc([e.mesa && "Mesa " + e.mesa, e.nombre].filter(Boolean).join(" · "))}</b><span class="mute">${esc(e.autor_nombre || "")}</span></div>
+      ${resumenEncuesta(e)}</a>`)}`;
+}
+
+function opcion(name, valor, texto, marcada) {
+  const id = "c" + ++_idCampo;
+  return `<input type="radio" id="${esc(id)}" name="${esc(name)}" value="${esc(valor)}" ${si(marcada, "checked")}><label for="${esc(id)}" class="op-${esc(valor)}">${esc(texto)}</label>`;
+}
+
+function pregunta(name, texto, noAplica) {
+  return `<fieldset class="pregunta"><legend>${esc(texto)}</legend><div class="opciones">
+    ${opcion(name, "bien", "Bien", true)}${opcion(name, "mal", "Mal", false)}${si(noAplica, opcion(name, "no_aplica", "No aplica", false))}</div></fieldset>`;
+}
+
+async function vistaEncuesta(params) {
+  vista.innerHTML = `<div class="vacio">Cargando…</div>`;
+  const q = params.get("reserva") ? "reserva_id=" + encodeURIComponent(params.get("reserva")) : "visita_id=" + encodeURIComponent(params.get("visita") || "");
+  const m = await api("/encuestas/mesa?" + q);
+  const volver = params.get("desde") === "cliente" && m.cliente_id ? "#/cliente/" + m.cliente_id : "#/hoy?fecha=" + m.fecha;
+  const titulo = [m.mesa && "Mesa " + m.mesa, m.nombre, m.personas && m.personas + " pers."].filter(Boolean).join(" · ");
+  if (m.encuesta) return verEncuesta(m.encuesta, titulo, volver);
+
+  vista.innerHTML = `
+    <h1>Encuesta de los 3 minutos</h1>
+    <p class="mute">${esc(titulo)}</p>
+    <form id="f-encuesta" class="card" novalidate>
+      <button type="button" class="ok enorme" id="todo-bien">✓ Todo perfecto</button>
+      <h2>O marcá lo que falló</h2>
+      ${cada(PREGUNTAS, ([name, texto, noAplica]) => pregunta(name, texto, noAplica))}
+      <div id="fallo" hidden>
+        ${campo("plato", "¿Qué plato?", { extra: 'maxlength="120" placeholder="Ojo de bife" autocomplete="off"' })}
+        <fieldset class="pregunta"><legend>¿Qué se hizo?</legend>
+          <div class="opciones dos">${cada(SOLUCIONES, ([v, t]) => opcion("solucion", v, t, false))}</div></fieldset>
+        <div id="invito" class="grid2" hidden>
+          ${campo("invitado", "¿Qué se invitó?", { extra: 'maxlength="200" placeholder="Postre y copa de espumante"' })}
+          ${campo("costo_invitado", "Costo ($)", { extra: CAMPO_PLATA })}
+        </div>
+        ${area("comentario", "Comentario (opcional)", { max: 1000 })}
+      </div>
+      <div class="fila mt-16"><button type="submit" class="pri">Guardar</button><a class="btn" href="${esc(volver)}">Cancelar</a></div>
+    </form>`;
+
+  const f = $("#f-encuesta");
+  const fallo = () => PREGUNTAS.some(([n]) => formDatos(f)[n] === "mal");
+  const actualizar = () => {
+    $("#fallo").hidden = !fallo();
+    $("#invito").hidden = !(fallo() && formDatos(f).solucion === "se_invito");
+  };
+  f.addEventListener("change", actualizar);
+  $("#todo-bien").addEventListener("click", () => {
+    // lo marcado "Mal" vuelve a "Bien"; "No aplica" en la carne se respeta
+    $$('input[type=radio][value="mal"]:checked', f).forEach((r) => ($('input[name="' + r.name + '"][value="bien"]', f).checked = true));
+    actualizar();
+    f.requestSubmit();
+  });
+  alEnviar(f, async (d, idem) => {
+    const mesa = m.visita_id ? { visita_id: m.visita_id } : { reserva_id: m.reserva_id };
+    await api("/encuestas", { method: "POST", body: { ...d, ...mesa }, idem });
+    toast(fallo() ? "Encuesta guardada" : "Encuesta guardada: todo perfecto");
+    location.hash = volver;
+  });
+}
+
+function verEncuesta(e, titulo, volver) {
+  vista.innerHTML = `
+    <h1>Encuesta de los 3 minutos</h1>
+    <p class="mute">${esc(titulo)}</p>
+    <div class="card">${resumenEncuesta(e)}
+      <div class="mute mt-8">${esc(fechaHora(e.creado))}${si(e.autor_nombre, ` · ${esc(e.autor_nombre)}`)}</div></div>
+    <div class="fila mt-16"><a class="btn pri" href="${esc(volver)}">Volver</a>
+      ${si(puede("gerente") || e.autor_id === sesion.usuario.id, `<button type="button" class="peligro" id="borrar-encuesta">Borrar para cargarla de nuevo</button>`)}</div>`;
+  if ($("#borrar-encuesta")) $("#borrar-encuesta").addEventListener("click", async () => {
+    if (!(await confirmar("Borrar encuesta", "¿Borrar esta encuesta para cargarla de nuevo?", { si: "Borrar", peligro: true }))) return;
+    try { await api("/encuestas/" + e.id, { method: "DELETE" }); toast("Encuesta borrada"); router(); }
+    catch (err) { toast(mensajeError(err)); }
+  });
+}
+
 // ---------------------------------------------------------------- Administración (dueño)
 
 async function vistaAdmin() {
@@ -908,7 +1023,9 @@ async function router() {
   const params = new URLSearchParams(qs || "");
   const partes = ruta.split("/").filter(Boolean);
   $$(".tabs a").forEach((a) => {
-    const on = a.dataset.tab === (partes[0] === "cliente" ? "clientes" : partes[0] || "hoy");
+    const seccion = partes[0] === "cliente" || (partes[0] === "encuesta" && params.get("desde") === "cliente") ? "clientes"
+      : partes[0] === "encuesta" ? "hoy" : partes[0] || "hoy";
+    const on = a.dataset.tab === seccion;
     a.classList.toggle("on", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -919,6 +1036,7 @@ async function router() {
     else if (partes[0] === "cliente" && partes[2] === "editar") await vistaEditarCliente(partes[1]);
     else if (partes[0] === "cliente") await vistaCliente(partes[1]);
     else if (partes[0] === "reserva") await vistaNuevaReserva(params);
+    else if (partes[0] === "encuesta") await vistaEncuesta(params);
     else if (partes[0] === "admin" && puede("dueno")) await vistaAdmin();
     else await vistaHoy(params.get("fecha"));
   } catch (e) {
