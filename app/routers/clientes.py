@@ -20,6 +20,7 @@ def cargar_ficha(db: Session, cid: int) -> models.Cliente | None:
         .options(
             selectinload(models.Cliente.notas),
             selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta),
+            selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta_whatsapp),
             selectinload(models.Cliente.leyendas),
             selectinload(models.Cliente.consentimiento_datos_por),
         )

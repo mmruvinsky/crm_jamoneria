@@ -6,6 +6,8 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from .models import (
+    CALIFICACIONES,
+    CALIFICACIONES_VINO,
     ESTADOS_LEYENDA,
     ESTADOS_RESERVA,
     NIVELES,
@@ -16,6 +18,7 @@ from .models import (
     ROLES,
     SOLUCIONES,
     TIPOS_DISPOSITIVO,
+    VOLVERIA,
 )
 from .util import hoy
 
@@ -231,6 +234,61 @@ class EncuestasDia(_Base):
     encuestas: list[EncuestaDelDia]
 
 
+# --- Encuesta por WhatsApp del día siguiente -------------------------------------------------
+
+
+class OpinionIn(_Entrada):
+    """Lo que responde el cliente en la página pública de la encuesta."""
+
+    experiencia: str = Field(pattern=_patron(CALIFICACIONES))
+    vinos: str = Field(pattern=_patron(CALIFICACIONES_VINO))
+    ambiente: str = Field(pattern=_patron(CALIFICACIONES))
+    volveria: str = Field(pattern=_patron(VOLVERIA))
+    lo_mejor: Texto(300) | None = None
+    mejorar: Texto(1000) | None = None
+
+
+class EncuestaWhatsappOut(_Base):
+    id: int
+    visita_id: int
+    estado: str
+    canal: str | None
+    enviada: datetime | None
+    enviada_por_nombre: str | None
+    vence: datetime | None
+    respondida: datetime | None
+    experiencia: str | None
+    vinos: str | None
+    ambiente: str | None
+    volveria: str | None
+    lo_mejor: str | None
+    mejorar: str | None
+    requiere_llamado: bool
+    llamado: datetime | None
+    llamado_por_nombre: str | None
+
+
+class SeguimientoItem(_Base):
+    visita_id: int
+    cliente_id: int
+    nombre: str
+    fecha: date
+    mesa: str | None
+    telefono: str | None = None
+    motivo: str | None = None
+
+
+class Seguimiento(_Base):
+    automatico: bool
+    para_enviar: list[SeguimientoItem]
+    para_llamar: list[SeguimientoItem]
+
+
+class EnvioWhatsapp(_Base):
+    link: str
+    texto: str
+
+
 class VisitaOut(_Base):
     id: int
     cliente_id: int
@@ -245,6 +303,7 @@ class VisitaOut(_Base):
     autor_nombre: str | None
     creado: datetime
     encuesta: EncuestaOut | None = None
+    encuesta_whatsapp: EncuestaWhatsappOut | None = None
 
 
 class LeyendaIn(_Entrada):

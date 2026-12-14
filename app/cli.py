@@ -1,6 +1,7 @@
 """Comandos de consola.
 
     python -m app.cli crear-dueno [--nombre "Miguel"]
+    python -m app.cli enviar-encuestas      (por cron, una vez por día)
 
 No hay usuarios ni claves por defecto: el primer dueño se crea acá.
 En Docker: docker compose exec app python -m app.cli crear-dueno
@@ -12,9 +13,11 @@ import sys
 
 from sqlalchemy.exc import IntegrityError
 
-from . import auditoria, models
+from . import auditoria, models, whatsapp
+from .config import settings
 from .db import SessionLocal
 from .security import hash_pin, problema_pin
+from .util import hoy
 
 
 def crear_usuario(nombre: str, pin: str, rol: str = "dueno") -> models.Usuario:
@@ -52,14 +55,34 @@ def _crear_dueno(args) -> int:
     return 0
 
 
+def _enviar_encuestas(_args) -> int:
+    """Manda por la API de Meta las encuestas del día siguiente que estén pendientes."""
+    if not settings.whatsapp_automatico:
+        print(
+            "La API de WhatsApp no está configurada (WHATSAPP_TOKEN y WHATSAPP_PHONE_ID): no se manda nada."
+        )
+        return 0
+    with SessionLocal() as db:
+        enviadas, fallidas = whatsapp.enviar_automaticas(db, hoy())
+    print(
+        f"Encuestas enviadas: {enviadas}. Fallidas: {fallidas} (quedan en Hoy para mandarlas con un toque)."
+    )
+    return 1 if fallidas and not enviadas else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.cli")
     sub = p.add_subparsers(dest="comando", required=True)
     c = sub.add_parser("crear-dueno", help="crea un usuario con rol dueño")
     c.add_argument("--nombre")
+    sub.add_parser(
+        "enviar-encuestas", help="manda las encuestas por WhatsApp del día siguiente (API de Meta)"
+    )
     args = p.parse_args(argv)
     if args.comando == "crear-dueno":
         return _crear_dueno(args)
+    if args.comando == "enviar-encuestas":
+        return _enviar_encuestas(args)
     return 2
 
 

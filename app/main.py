@@ -17,7 +17,7 @@ from .auth import dispositivo_de
 from .config import settings
 from .db import SessionLocal
 from .errores import ApiError
-from .routers import acceso, admin, clientes, encuestas, reservas
+from .routers import acceso, admin, clientes, encuestas, opinion, reservas, seguimiento
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("crm")
@@ -57,6 +57,11 @@ HEADERS_SEGURIDAD = {
 app = FastAPI(title="CRM MM Jamonería", docs_url=None, redoc_url=None, openapi_url=None)
 
 
+def _ruta_para_log(ruta: str) -> str:
+    # el link de la encuesta por WhatsApp es la llave para responderla: no va a los logs
+    return "/e/…" + ("/baja" if ruta.endswith("/baja") else "") if ruta.startswith("/e/") else ruta
+
+
 @app.middleware("http")
 async def seguridad_y_log(request: Request, call_next):
     """Headers de seguridad, 500 genérico y log de cada pedido SIN query string ni datos personales."""
@@ -68,7 +73,7 @@ async def seguridad_y_log(request: Request, call_next):
         log.error(
             "Error 500 en %s %s: %s\n%s",
             request.method,
-            request.url.path,
+            _ruta_para_log(request.url.path),
             type(e).__name__,
             "".join(traceback.format_tb(e.__traceback__)),
         )
@@ -80,7 +85,7 @@ async def seguridad_y_log(request: Request, call_next):
     log.info(
         "%s %s %s %dms",
         request.method,
-        request.url.path,
+        _ruta_para_log(request.url.path),
         resp.status_code,
         (time.perf_counter() - inicio) * 1000,
     )
@@ -164,6 +169,8 @@ app.include_router(acceso.router)
 app.include_router(clientes.router)
 app.include_router(reservas.router)
 app.include_router(encuestas.router)
+app.include_router(seguimiento.router)
+app.include_router(opinion.router)
 app.include_router(admin.router)
 
 
