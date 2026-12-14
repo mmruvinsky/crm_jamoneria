@@ -14,6 +14,7 @@ Qué datos se guardan y quién ve qué: [SECURITY.md](SECURITY.md).
 - **Reservas:** al escribir nombre o teléfono, la app sugiere la ficha existente. Con teléfono nuevo, crea la ficha sola. Sin teléfono, pregunta: usar una ficha parecida, crear una nueva o guardar sin ficha.
 - **Llegó:** registra la visita en el historial del cliente.
 - **Encuesta de los 3 minutos:** apenas se sirven los platos, el encargado de la mesa pregunta y la carga desde la tarjeta de la reserva ("Encuesta 3 min") o, si la mesa no tenía reserva, desde la visita en la ficha. Son cuatro preguntas (temperatura del plato, punto de la carne, sabor y sazón, presentación) con "Todo perfecto" en un toque. Si algo falló, se anota qué plato, qué se hizo (se corrigió, se cambió el plato, se invitó o el cliente no quiso cambio) y, si se invitó, qué y cuánto costó. Queda en la visita, y en la próxima reserva del cliente el briefing avisa "La última vez falló: …". El gerente ve en **Hoy** cuántas se hicieron, lo que falló y el total invitado del día.
+- **Encuesta por WhatsApp del día siguiente:** a los clientes que vinieron y aceptaron recibir WhatsApp les llega un link a una encuesta de 30 segundos: su experiencia, vinos y maridaje, ambiente, si volvería, qué le gustó más y qué mejorar (misma escala que la encuesta en papel). Se responde sin login, queda en la visita del cliente y ofrece dejar una reseña en Google. En **Hoy** aparecen "Encuestas por WhatsApp para enviar" (un toque abre WhatsApp con el mensaje listo) y, para el gerente, "Para llamar": las mesas con un problema en la encuesta de los 3 minutos (a esas no se les manda) y quienes respondieron Regular, Mala o que no volverían. Ver [Encuesta por WhatsApp](#encuesta-por-whatsapp).
 - **Leyendas:** disparador, gesto, responsable, fecha, costo y estado (idea, preparada o hecha), más la reacción del cliente.
 - **Fusionar fichas:** junta dos fichas duplicadas. Notas, visitas, leyendas y reservas pasan a la que queda y las alergias se suman.
 - **Borrar ficha y exportar datos:** derecho de supresión y de acceso de la Ley 25.326.
@@ -30,6 +31,8 @@ Si se corta la red al guardar, lo escrito queda en el formulario con un botón "
 | Borrar sus propias notas                              |  ✓   |    ✓    |   ✓   |
 | Hacer la encuesta de los 3 minutos y borrar la suya   |  ✓   |    ✓    |   ✓   |
 | Ver el resumen de encuestas del día, borrar cualquiera |     |    ✓    |   ✓   |
+| Mandar u omitir la encuesta por WhatsApp              |  ✓   |    ✓    |   ✓   |
+| Ver "Para llamar" (con teléfono) y marcarlo           |      |    ✓    |   ✓   |
 | Editar fichas y reservas, "No vino", borrar cualquier nota |  |   ✓    |   ✓   |
 | Crear y editar leyendas                               |      |    ✓    |   ✓   |
 | Fusionar y borrar fichas                              |      |    ✓    |   ✓   |
@@ -86,6 +89,34 @@ Nadie puede eliminarse a sí mismo, y tiene que quedar al menos un dueño.
 - Si se pierde un celular o una estación, el dueño la **revoca** en **Equipo** y deja de funcionar al instante.
 - Cambiar `ACCESS_KEY` no deshabilita los dispositivos que ya estaban habilitados. Para eso hay que revocarlos.
 - No cambies `SECRET_KEY`: si cambia, todos los PIN dejan de funcionar y hay que volver a cargarlos.
+
+## Encuesta por WhatsApp
+
+**A quién le llega:** clientes con ficha, celular argentino y consentimiento de WhatsApp, que vinieron en los últimos 3 días. Como mucho una cada 30 días por cliente (para no cansar a los habituales) y una sola si vino dos veces en esos días. Si en la encuesta de los 3 minutos su mesa tuvo un problema, no se le manda: aparece en "Para llamar".
+
+**El link** vence a los 7 días, se responde una sola vez y no muestra ningún dato del cliente. Al pie tiene "No quiero recibir más mensajes", que le quita el consentimiento de WhatsApp en la ficha.
+
+**Reseña en Google:** poné en `.env` el link para escribir una reseña (`GOOGLE_RESENA_URL`, sale del Perfil de Empresa de Google → "Pedir reseñas"). Se ofrece a todos los que responden: Google no permite pedírsela solo a los contentos.
+
+### Envío con un toque (funciona desde el primer día)
+
+En **Hoy**, "Enviar por WhatsApp" abre WhatsApp (en el celular o WhatsApp Web en la estación) con el mensaje y el link listos: solo falta tocar Enviar. Conviene usar el WhatsApp del restaurante. "No enviar" la saca de la lista.
+
+### Envío automático (API oficial de WhatsApp)
+
+Cuando Meta lo apruebe, las encuestas salen solas y el equipo no hace nada. Las que fallan quedan en Hoy para mandarlas con un toque.
+
+1. En [Meta Business](https://business.facebook.com) verificá el negocio y creá una app con el producto **WhatsApp**. Dá de alta el número del restaurante.
+2. Creá una plantilla de mensaje llamada `encuesta_visita`, idioma **Español (Argentina)**:
+   - Cuerpo: `Hola {{1}}, gracias por visitarnos en MM Jamonería. ¿Nos regala 30 segundos para contarnos cómo le fue?`
+   - Botón de tipo URL, dinámico: `https://crm.tudominio.com.ar/e/{{1}}`, con el texto "Responder encuesta".
+3. Cuando la aprueben, completá en `.env` `WHATSAPP_TOKEN` (token permanente de un usuario del sistema) y `WHATSAPP_PHONE_ID`, y reiniciá con `docker compose up -d`.
+4. Programá el envío diario con `crontab -e` (el VPS suele estar en UTC: 15:00 UTC son las 12 en San Juan):
+   ```
+   0 15 * * * cd /opt/crm_jamoneria && docker compose exec -T app python -m app.cli enviar-encuestas >> backups/encuestas.log 2>&1
+   ```
+
+Meta cobra cada mensaje según la categoría que le asigne a la plantilla (unos centavos de dólar).
 
 ## Backups y restauración
 
@@ -170,5 +201,5 @@ FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17, Caddy y una PWA en JavaScript sin
 
 - Incidentes, recordatorios de clientes que no vienen hace más de 30 días y tablero para el dueño.
 - Importar contactos de WhatsApp como prospectos sin consentimiento.
-- Integración con Fudo (API v1alpha1) y encuesta post visita.
+- Integración con Fudo (API v1alpha1).
 - Acceso restringido a alergias por rol.

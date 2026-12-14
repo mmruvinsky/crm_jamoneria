@@ -10,7 +10,7 @@ STATIC = Path(__file__).parent.parent / "app" / "static"
 
 
 def test_html_sin_scripts_ni_estilos_inline():
-    for archivo in [STATIC / "index.html", STATIC.parent / "templates" / "acceso.html"]:
+    for archivo in [STATIC / "index.html", *(STATIC.parent / "templates").glob("*.html")]:
         html = archivo.read_text()
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), archivo
         assert "<style" not in html and " style=" not in html, archivo
@@ -34,6 +34,7 @@ def test_app_js_escapa_lo_que_inserta():
     helpers = (
         "esc|si|cada|campo|area|selector|chipsAlertas|tarjetaReserva|tarjetaCliente"
         "|botonEncuesta|resumenEncuesta|resumenEncuestasDia|opcion|pregunta"
+        "|seccionSeguimiento|resumenWhatsapp"
     )
     seguros = re.compile(rf"^\$\{{\s*(({helpers})\(|(cuerpo|extra|acciones)\}})")
     sospechosos = []

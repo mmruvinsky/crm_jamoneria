@@ -23,6 +23,13 @@ def _int(nombre: str, defecto: int) -> int:
         raise ConfigError(f"{nombre} tiene que ser un número entero") from e
 
 
+def _url_publica(dominio: str, hosts: list[str]) -> str:
+    """Base de los links que se mandan por WhatsApp (https://crm.tudominio.com.ar)."""
+    if "://" in dominio:
+        return dominio.rstrip("/")
+    return f"https://{dominio or hosts[0]}".rstrip("/")
+
+
 def _hosts(dominio: str, extra: str) -> list[str]:
     hosts = []
     if dominio:
@@ -47,26 +54,47 @@ class Config:
     sesion_max_horas: int
     login_max_intentos: int
     login_bloqueo_min: int
+    url_publica: str
+    google_resena_url: str
+    whatsapp_token: str
+    whatsapp_phone_id: str
+    whatsapp_plantilla: str
+    whatsapp_idioma: str
+    whatsapp_api_version: str
 
     @property
     def produccion(self) -> bool:
         return self.env not in ("development", "test")
 
+    @property
+    def whatsapp_automatico(self) -> bool:
+        """Con la API de Meta configurada, las encuestas del día siguiente salen solas."""
+        return bool(self.whatsapp_token and self.whatsapp_phone_id)
+
 
 def cargar() -> Config:
     env = os.getenv("APP_ENV", "production").strip().lower()
+    dominio = os.getenv("DOMINIO", "").strip()
+    hosts = _hosts(dominio, os.getenv("ALLOWED_HOSTS", ""))
     cfg = Config(
         env=env,
         database_url=os.getenv("DATABASE_URL", "").strip(),
         access_key=os.getenv("ACCESS_KEY", ""),
         secret_key=os.getenv("SECRET_KEY", ""),
-        allowed_hosts=_hosts(os.getenv("DOMINIO", ""), os.getenv("ALLOWED_HOSTS", "")),
+        allowed_hosts=hosts,
         tz=os.getenv("APP_TZ", "America/Argentina/San_Juan"),
         inactividad_compartido_min=_int("INACTIVIDAD_COMPARTIDO_MIN", 10),
         inactividad_personal_min=_int("INACTIVIDAD_PERSONAL_MIN", 480),
         sesion_max_horas=_int("SESION_MAX_HORAS", 16),
         login_max_intentos=_int("LOGIN_MAX_INTENTOS", 5),
         login_bloqueo_min=_int("LOGIN_BLOQUEO_MIN", 15),
+        url_publica=_url_publica(dominio, hosts),
+        google_resena_url=os.getenv("GOOGLE_RESENA_URL", "").strip(),
+        whatsapp_token=os.getenv("WHATSAPP_TOKEN", "").strip(),
+        whatsapp_phone_id=os.getenv("WHATSAPP_PHONE_ID", "").strip(),
+        whatsapp_plantilla=os.getenv("WHATSAPP_PLANTILLA", "encuesta_visita").strip(),
+        whatsapp_idioma=os.getenv("WHATSAPP_IDIOMA", "es_AR").strip(),
+        whatsapp_api_version=os.getenv("WHATSAPP_API_VERSION", "v23.0").strip(),
     )
     validar(cfg)
     return cfg
@@ -82,6 +110,10 @@ def validar(cfg: Config) -> None:
         faltan.append("SECRET_KEY (32 caracteres o más)")
     if cfg.produccion and cfg.allowed_hosts == ["localhost", "127.0.0.1"]:
         faltan.append("DOMINIO o ALLOWED_HOSTS")
+    if cfg.google_resena_url and not cfg.google_resena_url.startswith("https://"):
+        faltan.append("GOOGLE_RESENA_URL (tiene que empezar con https://)")
+    if bool(cfg.whatsapp_token) != bool(cfg.whatsapp_phone_id):
+        faltan.append("WHATSAPP_TOKEN y WHATSAPP_PHONE_ID (van los dos juntos)")
     if faltan:
         raise ConfigError("Falta configurar: " + ", ".join(faltan) + ". La app no arranca sin esto.")
     for nombre, valor in (

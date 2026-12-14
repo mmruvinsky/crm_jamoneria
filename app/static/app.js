@@ -367,9 +367,10 @@ async function elegirFicha(nombre, textoSinFicha) {
 async function vistaHoy(fecha) {
   fecha = fecha || hoyISO();
   vista.innerHTML = `<div class="vacio">Cargando…</div>`;
-  const [b, enc] = await Promise.all([
+  const [b, enc, seg] = await Promise.all([
     api("/briefing?fecha=" + encodeURIComponent(fecha)),
     puede("gerente") ? api("/encuestas?fecha=" + encodeURIComponent(fecha)) : null,
+    fecha === hoyISO() ? api("/seguimiento") : null,
   ]);
   const llegaron = b.reservas.filter((i) => i.reserva.estado === "llego").length;
   const leyendas = b.reservas.flatMap((i) => i.leyendas.map((l) => ({ ...l, nombre: i.cliente.nombre })));
@@ -393,6 +394,7 @@ async function vistaHoy(fecha) {
         <div class="mute">Porque: ${esc(l.disparador)}${si(l.responsable, ` · Responsable: ${esc(l.responsable)}`)} · ${esc(l.estado)}</div>
       </a>`))}
 
+    ${seccionSeguimiento(seg)}
     ${resumenEncuestasDia(enc)}
 
     <h2>Reservas</h2>
@@ -410,6 +412,11 @@ async function vistaHoy(fecha) {
 
   $$("[data-ir]", vista).forEach((btn) => btn.addEventListener("click", () => (location.hash = "#/hoy?fecha=" + btn.dataset.ir)));
   $$("[data-llego]", vista).forEach((btn) => btn.addEventListener("click", () => marcarLlegada(btn, b, fecha)));
+  $$("[data-wsp]", vista).forEach((btn) => btn.addEventListener("click", () => enviarWhatsapp(btn, fecha)));
+  $$("[data-omitir]", vista).forEach((btn) => btn.addEventListener("click", () =>
+    accionSeguimiento(btn, btn.dataset.omitir + "/omitir", "No se le va a enviar", fecha)));
+  $$("[data-llamado]", vista).forEach((btn) => btn.addEventListener("click", () =>
+    accionSeguimiento(btn, btn.dataset.llamado + "/llamado", "Listo, marcado como llamado", fecha)));
   $$("[data-estado]", vista).forEach((btn) => btn.addEventListener("click", async () => {
     const [id, estado] = btn.dataset.estado.split(":");
     const r = b.reservas.find((i) => String(i.reserva.id) === id).reserva;
@@ -451,6 +458,8 @@ function tarjetaReserva(i) {
     if (c.familiares) datos.push("Familia/acompañantes: " + esc(c.familiares));
     if (c.idioma) datos.push("Idioma: " + esc(c.idioma));
     if (c.notas_equipo) datos.push("Nota: " + esc(c.notas_equipo));
+    if (c.opinion && c.opinion.lo_mejor) datos.push("La última vez le gustó: " + esc(c.opinion.lo_mejor));
+    if (c.opinion && c.opinion.mejorar) datos.push("La última vez pidió mejorar: " + esc(c.opinion.mejorar));
   }
   const detalle = `${r.personas} pers.` + (r.mesa ? " · Mesa " + r.mesa : "") + (r.ocasion ? " · " + r.ocasion : "") + (c ? ` · ${c.visitas} visitas antes` : "");
   const acciones = r.estado === "llego"
@@ -583,6 +592,7 @@ async function vistaCliente(id) {
       <span class="mute">${esc([v.mesa && "Mesa " + v.mesa, v.personas && v.personas + " pers."].filter(Boolean).join(" · "))}</span></div>
       <div class="mute">${esc([v.ocasion, v.total && plata(v.total), v.satisfaccion && "Satisfacción " + v.satisfaccion + "/5", v.autor_nombre && "Cargó: " + v.autor_nombre].filter(Boolean).join(" · "))}</div>
       ${si(v.notas, `<div>${esc(v.notas)}</div>`)}
+      ${resumenWhatsapp(v.encuesta_whatsapp)}
       ${si(v.encuesta || v.fecha >= sumarDias(hoyISO(), -1), '<div class="mt-8">' + botonEncuesta("#/encuesta?visita=" + v.id + "&desde=cliente", v.encuesta) + "</div>")}</div>`) || `<div class="mute">Sin visitas registradas.</div>`}
     <details class="card mt-10"><summary><b>+ Registrar visita sin reserva</b></summary>
       <form id="f-visita">
@@ -912,6 +922,63 @@ function verEncuesta(e, titulo, volver) {
     try { await api("/encuestas/" + e.id, { method: "DELETE" }); toast("Encuesta borrada"); router(); }
     catch (err) { toast(mensajeError(err)); }
   });
+}
+
+// ---------------------------------------------------------------- Encuesta por WhatsApp del día siguiente
+
+const CALIF = { excelente: "Excelente", buena: "Buena", regular: "Regular", mala: "Mala", no_tomo: "No tomó vino" };
+const VOLVERIA = { si: "Sí, seguro", tal_vez: "Tal vez", no: "No" };
+
+// En Hoy: encuestas para mandar (todos) y clientes para llamar (gerente)
+function seccionSeguimiento(seg) {
+  if (!seg || (!seg.para_enviar.length && !seg.para_llamar.length)) return "";
+  return `
+    ${si(seg.para_llamar.length, `<h2>Para llamar</h2>` + cada(seg.para_llamar, (i) => `<div class="card llamar">
+      <div class="fila entre"><a class="nombre" href="#/cliente/${esc(i.cliente_id)}">${esc(i.nombre)}</a>
+        <span class="mute">Vino ${esc(fechaCorta(i.fecha))}${si(i.mesa, ` · Mesa ${esc(i.mesa)}`)}</span></div>
+      <div class="mt-6">${esc(i.motivo)}</div>
+      <div class="fila mt-8">${si(i.telefono, `<a class="btn chico pri" href="tel:${esc(i.telefono)}">Llamar ${esc(i.telefono)}</a>`)}
+        <button type="button" class="chico" data-llamado="${esc(i.visita_id)}">Ya lo llamé</button></div></div>`))}
+    ${si(seg.para_enviar.length, `<h2>Encuestas por WhatsApp para enviar</h2>
+      <p class="mute">${esc(seg.automatico ? "Salen solas una vez por día. Las que siguen acá no salieron todavía: podés mandarlas con un toque." : "Un toque abre WhatsApp con el mensaje listo: después tocá Enviar.")}</p>` +
+      cada(seg.para_enviar, (i) => `<div class="card fila entre">
+        <span><a class="nombre" href="#/cliente/${esc(i.cliente_id)}">${esc(i.nombre)}</a>
+          <span class="mute"> · vino ${esc(fechaCorta(i.fecha))}</span></span>
+        <span class="fila"><button type="button" class="chico ok" data-wsp="${esc(i.visita_id)}">Enviar por WhatsApp</button>
+          <button type="button" class="chico" data-omitir="${esc(i.visita_id)}">No enviar</button></span></div>`))}`;
+}
+
+async function enviarWhatsapp(btn, fecha) {
+  // la ventana se abre dentro del toque, así el navegador no la bloquea; después se le pone el link
+  const ventana = window.open("", "_blank");
+  btn.disabled = true;
+  try {
+    const r = await api(`/seguimiento/${btn.dataset.wsp}/enviar`, { method: "POST" });
+    if (ventana) { ventana.opener = null; ventana.location.href = r.link; }
+    else location.href = r.link;
+    toast("Se abrió WhatsApp: tocá Enviar");
+    vistaHoy(fecha);
+  } catch (e) {
+    if (ventana) ventana.close();
+    btn.disabled = false;
+    toast(mensajeError(e));
+  }
+}
+
+async function accionSeguimiento(btn, ruta, mensaje, fecha) {
+  btn.disabled = true;
+  try { await api("/seguimiento/" + ruta, { method: "POST" }); toast(mensaje); vistaHoy(fecha); }
+  catch (e) { btn.disabled = false; toast(mensajeError(e)); }
+}
+
+function resumenWhatsapp(ew) {
+  if (!ew || ew.estado === "omitida") return "";
+  if (ew.estado === "enviada") return `<div class="mute mt-6">Encuesta por WhatsApp enviada, sin respuesta todavía.</div>`;
+  return `<div class="opinion mt-8"><b>Respondió por WhatsApp:</b>
+    experiencia ${esc(CALIF[ew.experiencia])} · vinos ${esc(CALIF[ew.vinos])} · ambiente ${esc(CALIF[ew.ambiente])} · volvería: ${esc(VOLVERIA[ew.volveria])}
+    ${si(ew.lo_mejor, `<div>Le gustó: ${esc(ew.lo_mejor)}</div>`)}
+    ${si(ew.mejorar, `<div>Mejorar: ${esc(ew.mejorar)}</div>`)}
+    ${si(ew.llamado, `<div class="mute">Lo llamó ${esc(ew.llamado_por_nombre || "el gerente")} el ${esc(fechaCorta(ew.llamado))}</div>`)}</div>`;
 }
 
 // ---------------------------------------------------------------- Administración (dueño)

@@ -33,6 +33,12 @@ services:
       SESION_MAX_HORAS: ${SESION_MAX_HORAS:-16}
       LOGIN_MAX_INTENTOS: ${LOGIN_MAX_INTENTOS:-5}
       LOGIN_BLOQUEO_MIN: ${LOGIN_BLOQUEO_MIN:-15}
+      GOOGLE_RESENA_URL: ${GOOGLE_RESENA_URL:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_PLANTILLA: ${WHATSAPP_PLANTILLA:-encuesta_visita}
+      WHATSAPP_IDIOMA: ${WHATSAPP_IDIOMA:-es_AR}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v23.0}
     # sin puertos publicados: solo Caddy llega a la app
     read_only: true
     tmpfs: [/tmp]

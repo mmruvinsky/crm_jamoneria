@@ -179,6 +179,11 @@ def _alertas(c: models.Cliente, fecha: date, ultima: models.Visita | None) -> li
         a.append({"tipo": "primera", "texto": "Primera visita registrada"})
     elif (fecha - ultima_visita).days > 30:
         a.append({"tipo": "vuelve", "texto": f"Vuelve después de {(fecha - ultima_visita).days} días"})
+    ew = ultima.encuesta_whatsapp if ultima else None
+    if ew and ew.estado == "respondida" and ew.experiencia in ("regular", "mala"):
+        a.append(
+            {"tipo": "encuesta", "texto": f"La última vez calificó su experiencia como {ew.experiencia}"}
+        )
     if ultima and ultima.encuesta and ultima.encuesta.problemas:
         e = ultima.encuesta
         texto = "La última vez falló: " + ", ".join(e.problemas) + (f" ({e.plato})" if e.plato else "")
@@ -210,6 +215,7 @@ def briefing(fecha: date | None = None, db: Session = Depends(get_db), _: Actor 
         .options(
             cli.selectinload(models.Cliente.notas),
             cli.selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta),
+            cli.selectinload(models.Cliente.visitas).selectinload(models.Visita.encuesta_whatsapp),
             cli.selectinload(models.Cliente.leyendas),
         )
         .order_by(models.Reserva.hora.is_(None), models.Reserva.hora, models.Reserva.id)
@@ -237,6 +243,10 @@ def briefing(fecha: date | None = None, db: Session = Depends(get_db), _: Actor 
                 "consentimiento_datos": c.consentimiento_datos, "visitas": len(previas),
             }  # fmt: skip
             item["alertas"] = _alertas(c, fecha, previas[0] if previas else None)
+            # lo que contó por WhatsApp después de su última visita
+            ew = previas[0].encuesta_whatsapp if previas else None
+            if ew and ew.estado == "respondida":
+                item["cliente"]["opinion"] = {"lo_mejor": ew.lo_mejor, "mejorar": ew.mejorar}
             item["notas"] = [
                 {"texto": n.texto, "autor": n.autor_nombre, "creado": n.creado.isoformat()}
                 for n in c.notas[:3]
